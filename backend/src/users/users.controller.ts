@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Post,
   Body,
   Patch,
   Param,
@@ -40,6 +41,14 @@ export class UsersController {
     @UploadedFile() file?: any,
   ) {
     return this.usersService.updateProfile(req.user.userId, updateUserDto, file);
+  }
+
+  @Post('change-password')
+  changePassword(
+  @Req() req: any,
+  @Body() body: { oldPassword?: string; newPassword?: string },
+  ) {
+  return this.usersService.changePassword(req.user.userId, body);
   }
 
   @Get()

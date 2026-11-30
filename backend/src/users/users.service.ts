@@ -4,7 +4,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { CloudinaryService } from '../cloudinary/cloudinary.service'; // 1. Import CloudinaryService
 import { Role } from '../auth/role.enum';
-
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class UsersService {
@@ -152,4 +152,55 @@ export class UsersService {
 
     return { message: 'Đã khóa/xóa người dùng thành công' };
   }
+
+  // THÊM MỚI: Đổi mật khẩu chủ động cho người dùng
+async changePassword(
+  userId: string,
+  changePasswordDto: { oldPassword?: string; newPassword?: string },
+) {
+  const { oldPassword, newPassword } = changePasswordDto;
+
+  if (!oldPassword || !newPassword) {
+    throw new BadRequestException('Vui lòng nhập đầy đủ mật khẩu cũ và mật khẩu mới!');
+  }
+
+  if (newPassword.length < 6) {
+    throw new BadRequestException('Mật khẩu mới phải có ít nhất 6 ký tự!');
+  }
+
+  const user = await this.prisma.user.findUnique({
+    where: { id: userId, deletedAt: null },
+  });
+
+  if (!user) {
+    throw new NotFoundException('Không tìm thấy người dùng!');
+  }
+
+  // Chặn tài khoản Google thuần (chưa từng tạo mật khẩu)
+  if (!user.password) {
+    throw new BadRequestException(
+      'Tài khoản này đăng nhập bằng Google, vui lòng dùng tính năng Quên mật khẩu để thiết lập!',
+    );
+  }
+
+  // So sánh mật khẩu cũ bằng Bcrypt
+  const isMatch = await bcrypt.compare(oldPassword, user.password);
+  if (!isMatch) {
+    throw new BadRequestException('Mật khẩu hiện tại không chính xác!');
+  }
+
+  if (oldPassword === newPassword) {
+    throw new BadRequestException('Mật khẩu mới không được trùng với mật khẩu cũ!');
+  }
+
+  // Băm mật khẩu mới an toàn
+  const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+  await this.prisma.user.update({
+    where: { id: userId },
+    data: { password: hashedPassword },
+  });
+
+  return { message: 'Đổi mật khẩu thành công!' };
+}
 }
