@@ -58,95 +58,78 @@ export default function SellerOrdersPage() {
       case "PENDING":
         return { text: "Chờ xác nhận", color: "bg-amber-100 text-amber-700" };
       case "PACKING":
-        return {
-          text: "Đang đóng gói",
-          color: "bg-indigo-100 text-indigo-700",
-        };
+        return { text: "Đang đóng gói", color: "bg-indigo-100 text-indigo-700" };
       case "SHIPPING":
-        return { text: "Đang giao", color: "bg-blue-100 text-blue-700" };
+        return { text: "Đang giao hàng", color: "bg-blue-100 text-blue-700" };
       case "COMPLETED":
         return { text: "Hoàn thành", color: "bg-emerald-100 text-emerald-700" };
       case "CANCELLED":
-        return { text: "Đã hủy", color: "bg-red-100 text-red-700" };
+        return { text: "Đã hủy", color: "bg-rose-100 text-rose-700" };
       default:
-        return { text: "Chưa rõ", color: "bg-gray-100 text-gray-700" };
+        return { text: status, color: "bg-gray-100 text-gray-700" };
     }
   };
 
-  if (isLoading)
-    return <div className="p-6">Đang tải danh sách đơn hàng...</div>;
-
   return (
-    <div className="p-6 relative">
-      <div className="mb-6">
+    <div className="space-y-6">
+      {/* Tiêu đề trang */}
+      <div>
         <h1 className="text-2xl font-bold text-gray-800">Quản lý Đơn hàng</h1>
-        <p className="text-gray-500 mt-1">
-          Theo dõi và xử lý các đơn đặt hàng từ khách hàng
+        <p className="text-sm text-gray-500">
+          Theo dõi và cập nhật trạng thái đơn hàng từ người mua
         </p>
       </div>
 
-      {/* BẢNG ĐƠN HÀNG */}
+      {/* Bảng danh sách đơn hàng */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left whitespace-nowrap">
-            <thead className="bg-gray-50 border-b border-gray-100">
+            <thead className="bg-gray-50 border-b border-gray-100 text-xs font-semibold text-gray-500 uppercase tracking-wider">
               <tr>
-                <th className="p-4 font-semibold text-gray-600">Mã Đơn</th>
-                <th className="p-4 font-semibold text-gray-600">Ngày đặt</th>
-                <th className="p-4 font-semibold text-gray-600">Khách hàng</th>
-                <th className="p-4 font-semibold text-gray-600">Tổng tiền</th>
-                <th className="p-4 font-semibold text-gray-600">Trạng thái</th>
-                <th className="p-4 font-semibold text-gray-600 text-center">
-                  Thao tác
-                </th>
+                <th className="p-4">Mã đơn</th>
+                <th className="p-4">Ngày đặt</th>
+                <th className="p-4">Khách hàng</th>
+                <th className="p-4">Tổng tiền thanh toán</th>
+                <th className="p-4">Trạng thái</th>
+                <th className="p-4 text-center">Thao tác</th>
               </tr>
             </thead>
-            <tbody>
-              {orders.length === 0 ? (
+            <tbody className="divide-y divide-gray-50 text-sm">
+              {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="p-6 text-center text-gray-500">
-                    Chưa có đơn hàng nào.
+                  <td colSpan={6} className="p-8 text-center text-gray-400">
+                    Đang tải danh sách đơn hàng...
+                  </td>
+                </tr>
+              ) : orders.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="p-8 text-center text-gray-400">
+                    Chưa có đơn hàng nào
                   </td>
                 </tr>
               ) : (
                 orders.map((order) => {
                   const statusObj = getStatusDisplay(order.status);
-                  const orderAgeMs =
-                    Date.now() - new Date(order.createdAt).getTime();
-                  const isPendingDelayed =
-                    order.status === "PENDING" &&
-                    orderAgeMs > 24 * 60 * 60 * 1000;
-                  const isPackingDelayed =
-                    order.status === "PACKING" &&
-                    orderAgeMs > 48 * 60 * 60 * 1000;
+                  const itemsSubtotal = (
+                    order.items?.reduce(
+                      (sum: number, item: any) =>
+                        sum + item.quantity * item.priceAtPurchase,
+                      0,
+                    ) || 0
+                  );
+                  const displayTotal = order.totalAmount || (itemsSubtotal + Number(order.shippingFee || 0));
 
                   return (
                     <tr
                       key={order.id}
-                      className="border-b border-gray-50 hover:bg-gray-50/50 transition"
+                      className="hover:bg-emerald-50/30 transition"
                     >
-                      <td className="p-4 font-medium text-gray-800">
+                      <td className="p-4 font-mono font-bold text-gray-700">
                         <div className="flex flex-col gap-1 items-start">
-                          {/* TẠO MÃ ĐƠN HÀNG: Cắt 8 ký tự đầu của UUID làm mã đơn hàng hiển thị */}
-                          <span className="font-semibold">
+                          <span>
                             {formatOrderCode(order.id, order.createdAt)}
                           </span>
-                          {isPendingDelayed && (
-                            <span
-                              className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200 animate-pulse"
-                              title="Đơn hàng chờ xác nhận quá 24h!"
-                            >
-                              ⏰ Chậm xác nhận (&gt;24h)
-                            </span>
-                          )}
-                          {isPackingDelayed && (
-                            <span
-                              className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200"
-                              title="Đơn hàng đóng gói quá 48h chưa bàn giao vận chuyển!"
-                            >
-                              ⚠️ Chậm gửi hàng (&gt;48h)
-                            </span>
-                          )}
+                          {/* 🟢 Huy hiệu cảnh báo Admin nhắc nhở khẩn cấp */}
                           {order.adminRemind &&
                             (order.status === "PENDING" ||
                               order.status === "PACKING") && (
@@ -165,17 +148,19 @@ export default function SellerOrdersPage() {
                       <td className="p-4 text-gray-800 font-medium">
                         {order.user?.fullName || "Khách Ẩn danh"}
                       </td>
-                      <td className="p-4 font-bold text-emerald-600">
-                        {(
-                          order.items?.reduce(
-                            // Khai báo kiểu (sum: number, item: any) để tránh lỗi TypeScript noImplicitAny
-                            (sum: number, item: any) =>
-                              sum + item.quantity * item.priceAtPurchase,
-                            0,
-                          ) || 0
-                        ).toLocaleString("vi-VN")}
-                        đ
+
+                      {/* 🟢 ĐÃ CẬP NHẬT: Hiển thị Tổng tiền khách thanh toán (180k) kèm ghi chú tiền ship */}
+                      <td className="p-4">
+                        <div className="font-bold text-emerald-600 text-base">
+                          {Number(displayTotal).toLocaleString("vi-VN")}đ
+                        </div>
+                        {Number(order.shippingFee) > 0 && (
+                          <div className="text-[11px] text-gray-400 font-normal">
+                            (Gồm {Number(order.shippingFee).toLocaleString("vi-VN")}đ ship)
+                          </div>
+                        )}
                       </td>
+
                       <td className="p-4">
                         <span
                           className={`px-3 py-1 rounded-full text-xs font-medium ${statusObj.color}`}
@@ -186,7 +171,7 @@ export default function SellerOrdersPage() {
                       <td className="p-4 flex items-center justify-center">
                         <button
                           onClick={() => setSelectedOrder(order)}
-                          className="text-gray-500 hover:bg-emerald-50 hover:text-emerald-600 px-3 py-1.5 rounded-lg flex items-center gap-2 text-sm font-medium transition"
+                          className="text-gray-500 hover:bg-emerald-50 hover:text-emerald-600 px-3 py-1.5 rounded-lg flex items-center gap-2 text-sm font-medium transition cursor-pointer"
                         >
                           <Eye className="w-4 h-4" /> Chi tiết
                         </button>
@@ -200,33 +185,32 @@ export default function SellerOrdersPage() {
         </div>
       </div>
 
-      {/* ================= MODAL CHI TIẾT ĐƠN HÀNG ================= */}
+      {/* Popup Xem chi tiết & Duyệt đơn hàng */}
       {selectedOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden animate-in fade-in duration-200">
+            {/* Header Modal */}
             <div className="flex justify-between items-center p-5 border-b border-gray-100 bg-gray-50/50">
               <div>
-                <h2 className="text-xl font-bold text-gray-800">
-                  Chi tiết đơn hàng
+                <h2 className="text-lg font-bold text-gray-800">
+                  Chi tiết Đơn hàng
                 </h2>
-                <p className="text-sm text-gray-500 mt-1">
-                  Mã đơn:{" "}
-                  <span className="font-semibold text-emerald-600">
-                    {formatOrderCode(selectedOrder.id, selectedOrder.createdAt)}
-                  </span>
+                <p className="text-xs text-gray-500 font-mono">
+                  {formatOrderCode(selectedOrder.id, selectedOrder.createdAt)}
                 </p>
               </div>
               <button
                 onClick={() => setSelectedOrder(null)}
-                className="text-gray-400 hover:text-red-500 transition p-2 bg-white rounded-full shadow-sm"
+                className="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 overflow-y-auto space-y-6">
-              {/* Thông tin Giao hàng */}
-              <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 space-y-3">
+            {/* Nội dung Modal */}
+            <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+              {/* Thông tin Người nhận hàng */}
+              <div className="bg-gray-50 p-4 rounded-xl border border-gray-100 space-y-2">
                 <h3 className="font-semibold text-gray-800 flex items-center gap-2 mb-2">
                   <User className="w-4 h-4 text-emerald-600" /> Thông tin người
                   nhận
@@ -268,14 +252,13 @@ export default function SellerOrdersPage() {
                     Đơn hàng đã bị hủy{" "}
                     {selectedOrder.cancelledBy === "ADMIN"
                       ? "(Trọng tài Quản trị viên can thiệp)"
-                      : selectedOrder.cancelledBy === "BUYER"
-                        ? "(Khách hàng chủ động hủy)"
-                        : ""}
+                      : selectedOrder.cancelledBy === "SELLER"
+                        ? "(Do gian hàng chủ động hủy)"
+                        : "(Do khách mua hủy)"}
                   </p>
                   <p className="text-sm text-rose-700 font-medium">
                     Lý do:{" "}
-                    {selectedOrder.cancelReason ||
-                      "Đã hoàn trả tồn kho về cửa hàng."}
+                    {selectedOrder.cancelReason || "Không có lý do chi tiết"}
                   </p>
                 </div>
               )}
@@ -311,26 +294,67 @@ export default function SellerOrdersPage() {
                 </div>
               </div>
 
-              {/* Tổng kết tiền */}
-              <div className="flex justify-between items-center pt-4 border-t border-gray-100">
-                <p className="text-lg font-bold text-gray-800">Tổng thu:</p>
-                <p className="text-2xl font-bold text-emerald-600">
-                  {(
-                    selectedOrder.items?.reduce(
-                      // Khai báo kiểu (sum: number, item: any) để tránh lỗi TypeScript noImplicitAny
-                      (sum: number, item: any) =>
-                        sum + item.quantity * item.priceAtPurchase,
-                      0,
-                    ) || 0
-                  ).toLocaleString("vi-VN")}
-                  đ
-                </p>
+              {/* 🟢 ĐÃ CẬP NHẬT: Bảng bóc tách tài chính 4 dòng minh bạch (Chuẩn Shopee) */}
+              <div className="pt-4 border-t border-gray-100 space-y-2.5 text-sm bg-gray-50 p-4 rounded-xl border">
+                {/* 1. Tiền hàng nông sản */}
+                <div className="flex justify-between items-center text-gray-600">
+                  <span>Tiền hàng nông sản:</span>
+                  <span className="font-semibold text-gray-800">
+                    {(
+                      selectedOrder.items?.reduce(
+                        (sum: number, item: any) =>
+                          sum + item.quantity * item.priceAtPurchase,
+                        0,
+                      ) || 0
+                    ).toLocaleString("vi-VN")}
+                    đ
+                  </span>
+                </div>
+
+                {/* 2. Tiền vận chuyển */}
+                <div className="flex justify-between items-center text-gray-600">
+                  <span>Phí vận chuyển (Khách trả):</span>
+                  <span className="font-semibold text-gray-800">
+                    {Number(selectedOrder.shippingFee || 0).toLocaleString("vi-VN")}đ
+                  </span>
+                </div>
+
+                {/* 3. Tổng thanh toán */}
+                <div className="flex justify-between items-center pt-2 border-t border-gray-200">
+                  <span className="font-bold text-gray-900">Tổng khách thanh toán:</span>
+                  <span className="font-extrabold text-blue-600 text-lg">
+                    {Number(
+                      selectedOrder.totalAmount ||
+                        (selectedOrder.items?.reduce(
+                          (sum: number, item: any) =>
+                            sum + item.quantity * item.priceAtPurchase,
+                          0,
+                        ) || 0) + Number(selectedOrder.shippingFee || 0)
+                    ).toLocaleString("vi-VN")}
+                    đ
+                  </span>
+                </div>
+
+                {/* 4. Thực nhận của Shop */}
+                <div className="flex justify-between items-center pt-2 text-xs bg-emerald-50 text-emerald-800 p-2.5 rounded-lg border border-emerald-100">
+                  <span className="font-medium">👉 Thực nhận của Shop (Tiền hàng):</span>
+                  <span className="font-bold text-sm text-emerald-700">
+                    {(
+                      selectedOrder.items?.reduce(
+                        (sum: number, item: any) =>
+                          sum + item.quantity * item.priceAtPurchase,
+                        0,
+                      ) || 0
+                    ).toLocaleString("vi-VN")}
+                    đ
+                  </span>
+                </div>
               </div>
             </div>
 
             {/* Footer Modal: Các nút thao tác theo từng trạng thái đơn hàng */}
             <div className="p-5 border-t border-gray-100 flex flex-wrap justify-end gap-3 bg-gray-50">
-              {/* 1. Trạng thái PENDING (Chờ xác nhận - Dành cho đơn COD mới đặt): Cho phép Hủy hoặc Xác nhận đóng gói */}
+              {/* 1. Trạng thái PENDING (Chờ xác nhận) */}
               {selectedOrder.status === "PENDING" && (
                 <>
                   <button
@@ -338,7 +362,7 @@ export default function SellerOrdersPage() {
                       handleUpdateStatus(selectedOrder.id, "CANCELLED")
                     }
                     disabled={isUpdating}
-                    className="px-5 py-2.5 flex items-center gap-2 bg-red-100 text-red-700 font-medium hover:bg-red-200 rounded-xl transition disabled:opacity-50"
+                    className="px-5 py-2.5 flex items-center gap-2 bg-red-100 text-red-700 font-medium hover:bg-red-200 rounded-xl transition disabled:opacity-50 cursor-pointer"
                   >
                     <XCircle className="w-5 h-5" /> Hủy đơn
                   </button>
@@ -347,34 +371,34 @@ export default function SellerOrdersPage() {
                       handleUpdateStatus(selectedOrder.id, "PACKING")
                     }
                     disabled={isUpdating}
-                    className="px-5 py-2.5 flex items-center gap-2 bg-amber-600 text-white font-medium hover:bg-amber-700 rounded-xl transition shadow-sm disabled:opacity-50"
+                    className="px-5 py-2.5 flex items-center gap-2 bg-amber-600 text-white font-medium hover:bg-amber-700 rounded-xl transition shadow-sm disabled:opacity-50 cursor-pointer"
                   >
                     <Package className="w-5 h-5" /> Xác nhận & Đóng gói
                   </button>
                 </>
               )}
 
-              {/* 2. Trạng thái PACKING (Đang đóng gói - Dành cho đơn VNPay đã thanh toán hoặc đơn COD sau khi duyệt): Cho phép chuyển sang Giao hàng */}
+              {/* 2. Trạng thái PACKING (Đang đóng gói) */}
               {selectedOrder.status === "PACKING" && (
                 <button
                   onClick={() =>
                     handleUpdateStatus(selectedOrder.id, "SHIPPING")
                   }
                   disabled={isUpdating}
-                  className="px-5 py-2.5 flex items-center gap-2 bg-emerald-600 text-white font-medium hover:bg-emerald-700 rounded-xl transition shadow-sm disabled:opacity-50"
+                  className="px-5 py-2.5 flex items-center gap-2 bg-emerald-600 text-white font-medium hover:bg-emerald-700 rounded-xl transition shadow-sm disabled:opacity-50 cursor-pointer"
                 >
                   <Truck className="w-5 h-5" /> Giao hàng ngay
                 </button>
               )}
 
-              {/* 3. Trạng thái SHIPPING (Đang giao hàng): Cho phép Seller xác nhận đã giao hàng thành công */}
+              {/* 3. Trạng thái SHIPPING (Đang giao hàng) */}
               {selectedOrder.status === "SHIPPING" && (
                 <button
                   onClick={() =>
                     handleUpdateStatus(selectedOrder.id, "COMPLETED")
                   }
                   disabled={isUpdating}
-                  className="px-5 py-2.5 flex items-center gap-2 bg-blue-600 text-white font-medium hover:bg-blue-700 rounded-xl transition shadow-sm disabled:opacity-50"
+                  className="px-5 py-2.5 flex items-center gap-2 bg-blue-600 text-white font-medium hover:bg-blue-700 rounded-xl transition shadow-sm disabled:opacity-50 cursor-pointer"
                 >
                   <CheckCircle className="w-5 h-5" /> Xác nhận Khách đã nhận
                 </button>

@@ -40,6 +40,20 @@ export const userService = {
     return res.json();
   },
 
+    // 5. Đổi mật khẩu tài khoản
+  changePassword: async (data: { oldPassword: string; newPassword: string }): Promise<any> => {
+    const res = await fetch(`${API_URL}/users/change-password`, {
+      method: 'POST',
+      headers: getHeaders(false),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || 'Lỗi khi đổi mật khẩu');
+    }
+    return res.json();
+  },
+
   // ==========================================
   // DÀNH CHO QUẢN TRỊ VIÊN (ADMIN)
   // ==========================================

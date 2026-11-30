@@ -73,14 +73,7 @@ export const ActionButtons = ({
         </Link>
       )}
 
-      <Button
-        variant="outline"
-        className="flex-1 h-12 rounded-xl bg-amber-50 border-amber-100 text-amber-700 hover:bg-amber-100 font-semibold"
-        onClick={() => toast.info("Tính năng Chat đang được phát triển")}
-      >
-        <MessageCircle className="w-4 h-4 mr-2" />
-        Liên hệ cửa hàng
-      </Button>
+      
 
       <Link href="/san-pham" className="flex-1">
         <Button

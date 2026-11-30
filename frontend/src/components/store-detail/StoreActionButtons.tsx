@@ -34,14 +34,7 @@ export const StoreActionButtons = () => {
       </Button>
       */}
       
-      <Button 
-        variant="outline"
-        className="rounded-xl font-bold h-11 px-6 bg-white border-gray-200 text-gray-700 hover:bg-gray-50 flex-1 sm:flex-none"
-        onClick={handleContact}
-      >
-        <MessageCircle className="w-4 h-4 mr-2" />
-        Liên hệ
-      </Button>
+      
     </div>
   );
 };
