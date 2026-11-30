@@ -298,7 +298,7 @@ export const exportProductsDocx = async (products: any[], storeName: string) => 
         children: [
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            children: [new TextRun({ text: "BẢNG NIÊM YẾT DANH MỤC NÔNG SẢN VÀ TỒN KHO", bold: true, size: 28, color: "15803D" })],
+            children: [new TextRun({ text: "BÁO CÁO DANH MỤC SẢN PHẨM & TỒN KHO GIAN HÀNG", bold: true, size: 28, color: "15803D" })],
           }),
           new Paragraph({
             alignment: AlignmentType.CENTER,
