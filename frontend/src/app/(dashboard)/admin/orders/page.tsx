@@ -73,9 +73,12 @@ export default function AdminOrdersPage() {
   const pendingCount = orders.filter((o) => o.status === "PENDING").length;
 
   // 3. Lọc danh sách đơn hàng theo từ khóa và trạng thái
+    // 3. Lọc danh sách đơn hàng theo từ khóa và trạng thái
   const filteredOrders = orders.filter((order) => {
     const term = searchTerm.toLowerCase();
-    const matchId = (order.id || "").toLowerCase().includes(term);
+    const matchId =
+      (order.id || "").toLowerCase().includes(term) ||
+      formatOrderCode(order.id, order.createdAt).toLowerCase().includes(term);
     const matchCustomer = (order.user?.fullName || "").toLowerCase().includes(term);
     const matchStore = (order.store?.name || "").toLowerCase().includes(term);
     const matchPhone = (order.phone || order.user?.phone || "").includes(term);
@@ -87,12 +90,11 @@ export default function AdminOrdersPage() {
   });
 
   // 4. Xử lý Trọng tài can thiệp: HỦY ĐƠN KHẨN CẤP khi có khiếu nại / vi phạm
-  const handleEmergencyCancel = async (orderId: string) => {
+  const handleEmergencyCancel = async (orderId: string, createdAt?: string) => {
+    const orderCode = formatOrderCode(orderId, createdAt);
     if (
       !confirm(
-        `XÁC NHẬN TRỌNG TÀI CAN THIỆP:\nBạn có chắc chắn muốn HỦY đơn hàng #${orderId
-          .slice(0, 8)
-          .toUpperCase()} với lý do:\n"${cancelReason}"?\n\nHệ thống sẽ tự động hoàn trả số lượng nông sản về kho của shop.`
+        `XÁC NHẬN TRỌNG TÀI CAN THIỆP:\nBạn có chắc chắn muốn HỦY đơn hàng ${orderCode} với lý do:\n"${cancelReason}"?\n\nHệ thống sẽ tự động hoàn trả số lượng nông sản về kho của shop.`
       )
     ) {
       return;
@@ -698,7 +700,7 @@ export default function AdminOrdersPage() {
 
                     <button
                       disabled={isUpdating}
-                      onClick={() => handleEmergencyCancel(selectedOrder.id)}
+                      onClick={() => handleEmergencyCancel(selectedOrder.id, selectedOrder.createdAt)}
                       className="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl transition shadow-sm flex items-center justify-center gap-1.5 disabled:opacity-50 shrink-0"
                     >
                       <XCircle className="w-4 h-4" />

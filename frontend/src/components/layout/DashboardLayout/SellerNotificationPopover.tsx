@@ -14,10 +14,11 @@ import {
 } from "lucide-react";
 import { orderService } from "@/services/order.service";
 import { useAuthStore } from "@/store/auth.store";
+import { formatOrderCode } from "@/utils/order";
 
 // Hàm phân loại nội dung thông báo theo vai trò và trạng thái đơn
 const getNotificationInfo = (order: any, isAdmin: boolean) => {
-  const shortId = order.id ? order.id.slice(0, 8).toUpperCase() : "";
+  const orderCode = formatOrderCode(order.id, order.createdAt);
   const customerName = order.user?.fullName || "Khách hàng";
   const storeName = order.items?.[0]?.product?.store?.name || order.store?.name || "Gian hàng";
   const orderAgeMs = Date.now() - new Date(order.createdAt).getTime();
@@ -30,7 +31,7 @@ const getNotificationInfo = (order: any, isAdmin: boolean) => {
     (order.status === "PENDING" || order.status === "PACKING")
   ) {
     return {
-      title: `📢 [Admin nhắc gấp] #${shortId}`,
+      title: `📢 [Admin nhắc gấp] ${orderCode}`,
       desc: isAdmin
         ? `Đã nhắc Shop ${storeName}: "${order.adminRemind}"`
         : order.adminRemind,
@@ -44,7 +45,7 @@ const getNotificationInfo = (order: any, isAdmin: boolean) => {
     case "PENDING":
       if (isPendingDelayed) {
         return {
-          title: `⏰ Chậm xác nhận #${shortId}`,
+          title: `⏰ Chậm xác nhận ${orderCode}`,
           desc: isAdmin
             ? `Shop ${storeName} chưa xác nhận đơn của ${customerName} quá 24h.`
             : `Đơn của ${customerName} đã chờ xác nhận quá 24h. Vui lòng xử lý ngay!`,
@@ -54,7 +55,7 @@ const getNotificationInfo = (order: any, isAdmin: boolean) => {
         };
       }
       return {
-        title: `Đơn hàng mới #${shortId}`,
+        title: `Đơn hàng mới ${orderCode}`,
         desc: isAdmin 
           ? `${customerName} vừa đặt đơn COD tại ${storeName}.`
           : `${customerName} vừa đặt đơn COD. Vui lòng xác nhận & đóng gói.`,
@@ -65,7 +66,7 @@ const getNotificationInfo = (order: any, isAdmin: boolean) => {
     case "PACKING":
       if (isPackingDelayed) {
         return {
-          title: `⚠️ Chậm gửi hàng (>48h) #${shortId}`,
+          title: `⚠️ Chậm gửi hàng (>48h) ${orderCode}`,
           desc: isAdmin
             ? `Shop ${storeName} đóng gói quá 48h chưa gửi hàng cho ${customerName}.`
             : `Đơn của ${customerName} đóng gói quá 48h chưa gửi. Vui lòng bàn giao gấp!`,
@@ -75,7 +76,7 @@ const getNotificationInfo = (order: any, isAdmin: boolean) => {
         };
       }
       return {
-        title: `Đơn đã thanh toán #${shortId}`,
+        title: `Đơn đã thanh toán ${orderCode}`,
         desc: isAdmin
           ? `${customerName} đã thanh toán VNPay tại ${storeName}.`
           : `${customerName} đã thanh toán VNPay. Vui lòng đóng gói và giao hàng.`,
@@ -85,15 +86,15 @@ const getNotificationInfo = (order: any, isAdmin: boolean) => {
       };
     case "SHIPPING":
       return {
-        title: `Đơn đang giao #${shortId}`,
-        desc: `Đơn #${shortId} đang trên đường giao tới ${customerName}.`,
+        title: `Đơn đang giao ${orderCode}`,
+        desc: `Đơn ${orderCode} đang trên đường giao tới ${customerName}.`,
         icon: Truck,
         iconColor: "text-indigo-500",
         iconBg: "bg-indigo-50",
       };
     case "COMPLETED":
       return {
-        title: `Đơn hoàn tất #${shortId}`,
+        title: `Đơn hoàn tất ${orderCode}`,
         desc: `Đã giao hàng thành công cho ${customerName}.`,
         icon: CheckCircle2,
         iconColor: "text-emerald-500",
@@ -101,17 +102,17 @@ const getNotificationInfo = (order: any, isAdmin: boolean) => {
       };
     case "CANCELLED":
       return {
-        title: `Đơn đã hủy #${shortId}`,
+        title: `Đơn đã hủy ${orderCode}`,
         desc: order.cancelReason
           ? `${order.cancelledBy === "ADMIN" ? "[Admin] " : order.cancelledBy === "BUYER" ? "[Khách] " : ""}${order.cancelReason}`
-          : `Đơn hàng #${shortId} đã bị hủy.`,
+          : `Đơn hàng ${orderCode} đã bị hủy.`,
         icon: XCircle,
         iconColor: "text-rose-500",
         iconBg: "bg-rose-50",
       };
     default:
       return {
-        title: `Đơn hàng #${shortId}`,
+        title: `Đơn hàng ${orderCode}`,
         desc: "Có cập nhật mới về đơn hàng.",
         icon: Package,
         iconColor: "text-gray-500",

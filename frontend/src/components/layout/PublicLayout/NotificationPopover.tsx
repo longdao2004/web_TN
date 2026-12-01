@@ -20,14 +20,15 @@ import { useAuthStore } from "@/store/auth.store";
 import { orderService } from "@/services/order.service";
 import { storeService } from "@/services/store.service";
 import { toast } from "sonner";
+import { formatOrderCode } from "@/utils/order";
 
 // Trợ thủ phân loại thông báo theo trạng thái đơn hàng
 const getNotificationInfo = (order: any) => {
-  const shortId = order.id ? order.id.split("-")[0].toUpperCase() : "";
+  const orderCode = formatOrderCode(order.id, order.createdAt);
   switch (order.status) {
     case "PENDING":
       return {
-        title: `Đơn hàng #${shortId} đã được tạo`,
+        title: `Đơn hàng ${orderCode} đã được tạo`,
         desc: "Đang chờ nhà vườn xác nhận và chuẩn bị hàng.",
         icon: Clock,
         iconColor: "text-amber-500",
@@ -35,7 +36,7 @@ const getNotificationInfo = (order: any) => {
       };
     case "PACKING":
       return {
-        title: `Đơn hàng #${shortId} đang đóng gói`,
+        title: `Đơn hàng ${orderCode} đang đóng gói`,
         desc: "Nhà vườn đang kiểm tra độ tươi ngon và đóng gói.",
         icon: Package,
         iconColor: "text-blue-500",
@@ -43,7 +44,7 @@ const getNotificationInfo = (order: any) => {
       };
     case "SHIPPING":
       return {
-        title: `Đơn hàng #${shortId} đang được giao`,
+        title: `Đơn hàng ${orderCode} đang được giao`,
         desc: "Nông sản đang trên đường vận chuyển tới bạn.",
         icon: Truck,
         iconColor: "text-indigo-500",
@@ -52,7 +53,7 @@ const getNotificationInfo = (order: any) => {
     case "COMPLETED":
     case "DELIVERED":
       return {
-        title: `Đơn hàng #${shortId} giao thành công`,
+        title: `Đơn hàng ${orderCode} giao thành công`,
         desc: "Cảm ơn bạn đã tin dùng nông sản sạch tại AgriMarket!",
         icon: CheckCircle2,
         iconColor: "text-emerald-500",
@@ -60,7 +61,7 @@ const getNotificationInfo = (order: any) => {
       };
     case "CANCELLED":
       return {
-        title: `Đơn hàng #${shortId} đã hủy`,
+        title: `Đơn hàng ${orderCode} đã hủy`,
         desc: "Đơn hàng đã được hủy và tồn kho đã hoàn lại.",
         icon: XCircle,
         iconColor: "text-rose-500",
@@ -68,7 +69,7 @@ const getNotificationInfo = (order: any) => {
       };
     default:
       return {
-        title: `Đơn hàng #${shortId}`,
+        title: `Đơn hàng ${orderCode}`,
         desc: "Có cập nhật mới về đơn hàng của bạn.",
         icon: Package,
         iconColor: "text-gray-500",

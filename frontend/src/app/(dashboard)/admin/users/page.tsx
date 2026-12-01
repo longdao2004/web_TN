@@ -285,9 +285,6 @@ export default function AdminUsersPage() {
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-gray-400 font-mono">
-                              ID: {user.id.slice(0, 8).toUpperCase()}
-                            </p>
                           </div>
                         </div>
                       </td>

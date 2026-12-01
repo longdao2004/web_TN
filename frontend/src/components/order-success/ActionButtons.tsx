@@ -3,7 +3,18 @@ import Link from "next/link";
 import { Button } from "@/components/ui";
 import { ShoppingBag, FileText, Home } from "lucide-react";
 
-export const ActionButtons = ({ orderId }: { orderId?: string }) => {
+export const ActionButtons = ({
+  orderId,
+  orderCount = 1,
+}: {
+  orderId?: string;
+  orderCount?: number;
+}) => {
+  const viewOrderHref =
+    orderId && orderCount <= 1
+      ? `/theo-doi-don-hang/${orderId}`
+      : "/tai-khoan/don-hang";
+
   return (
     <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mt-8 animate-in slide-in-from-bottom-10 duration-700 fade-in delay-150 fill-mode-both">
       <Link href="/" className="flex-1">
@@ -17,14 +28,14 @@ export const ActionButtons = ({ orderId }: { orderId?: string }) => {
         </Button>
       </Link>
 
-      <Link href={orderId ? `/theo-doi-don-hang/${orderId}` : "/tai-khoan/don-hang"} className="flex-1">
+      <Link href={viewOrderHref} className="flex-1">
         <Button
           variant="outline"
           size="lg"
           className="w-full rounded-xl bg-emerald-50 border-emerald-100 hover:bg-emerald-100 text-emerald-700 font-semibold h-14"
         >
           <FileText className="w-5 h-5 mr-2" />
-          Xem đơn hàng
+          {orderCount > 1 ? "Xem tất cả đơn hàng" : "Xem đơn hàng"}
         </Button>
       </Link>
 

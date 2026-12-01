@@ -357,7 +357,12 @@ function CheckoutContent() {
           description: "Cảm ơn bạn đã mua sắm tại AgriMarket.",
           duration: 5000,
         });
-        router.push(`/dat-hang-thanh-cong?orderId=${orderRes.orderId}`);
+        const idsParam = orderRes.orderIds?.length
+          ? orderRes.orderIds.join(",")
+          : orderRes.orderId;
+        router.push(
+          `/dat-hang-thanh-cong?orderId=${orderRes.orderId}&orderIds=${idsParam}`,
+        );
       }
     } catch (error: any) {
       toast.error(error.message || "Lỗi đặt hàng. Vui lòng thử lại!");

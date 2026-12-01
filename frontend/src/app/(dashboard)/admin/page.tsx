@@ -20,6 +20,7 @@ import { userService } from "@/services/user.service";
 import { storeService } from "@/services/store.service";
 import { toast } from "sonner";
 import { CheckCircle2, UserCheck, AlertCircle } from "lucide-react";
+import { formatOrderCode } from "@/utils/order";
 
 export default function AdminDashboardPage() {
   const [data, setData] = useState<any>(null);
@@ -62,7 +63,7 @@ export default function AdminDashboardPage() {
     pendingStores = [],
   } = data || {};
 
-  // 🟢 Hàm phê duyệt gian hàng: Nâng quyền chủ shop lên SELLER
+  // Hàm phê duyệt gian hàng: Nâng quyền chủ shop lên SELLER
   const handleApproveStore = async (store: any) => {
     try {
       await userService.updateUserRole(store.owner.id, "SELLER" as any);
@@ -75,7 +76,7 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // 🔴 Hàm từ chối gian hàng: Xóa yêu cầu đăng ký
+  // Hàm từ chối gian hàng: Xóa yêu cầu đăng ký
   const handleRejectStore = async (store: any) => {
     if (!confirm(`Bạn có chắc muốn từ chối yêu cầu mở gian hàng "${store.name}" của đối tác "${store.owner?.fullName}"?`)) {
       return;
@@ -200,7 +201,7 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* 🟢 KHỐI: YÊU CẦU PHÊ DUYỆT GIAN HÀNG MỚI */}
+      {/* KHỐI: YÊU CẦU PHÊ DUYỆT GIAN HÀNG MỚI */}
       <div className="bg-white rounded-2xl shadow-sm border border-amber-200 overflow-hidden">
         <div className="p-4 sm:p-5 bg-gradient-to-r from-amber-50 to-orange-50 border-b border-amber-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -248,7 +249,6 @@ export default function AdminDashboardPage() {
                   <tr key={store.id} className="hover:bg-amber-50/20 transition">
                     <td className="p-4">
                       <p className="font-bold text-gray-900">{store.name}</p>
-                      <p className="text-xs text-gray-400 font-mono">ID: {store.id.slice(0, 8).toUpperCase()}</p>
                     </td>
                     <td className="p-4">
                       <p className="font-semibold text-gray-800">{store.owner?.fullName}</p>
@@ -481,8 +481,8 @@ export default function AdminDashboardPage() {
               ) : (
                 recentOrders.map((order: any) => (
                   <tr key={order.id} className="hover:bg-gray-50/50 transition">
-                    <td className="p-3.5 font-mono text-xs text-gray-600 font-medium">
-                      {order.id.slice(0, 8).toUpperCase()}
+                    <td className="p-3.5 font-mono text-xs text-gray-800 font-bold">
+                      {formatOrderCode(order.id, order.createdAt)}
                     </td>
                     <td className="p-3.5 font-medium text-gray-900">
                       {order.customerName}

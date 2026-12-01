@@ -221,9 +221,6 @@ export default function AdminCategoriesPage() {
                         </div>
                         <div>
                           <p className="font-bold text-gray-900">{cat.name}</p>
-                          <p className="text-xs text-gray-400 font-mono">
-                            ID: {cat.id.slice(0, 8).toUpperCase()}
-                          </p>
                         </div>
                       </div>
                     </td>
