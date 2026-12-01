@@ -195,10 +195,16 @@ export class PaymentsService {
       });
 
       if (payments.length === 0) {
-        return { code: '99', message: 'Không tìm thấy thông tin đơn hàng thanh toán', orderId: txnRef };
+        return {
+          code: '99',
+          message: 'Không tìm thấy thông tin đơn hàng thanh toán',
+          orderId: txnRef,
+          orderIds: [],
+        };
       }
 
-      const firstOrderId = payments[0].orderId;
+      const orderIds = payments.map((p) => p.orderId);
+      const firstOrderId = orderIds[0];
 
       if (responseCode === '00') {
         // 🟢 Thanh toán thành công -> Cập nhật CSDL cho TẤT CẢ các đơn hàng con
@@ -220,7 +226,12 @@ export class PaymentsService {
           }
         });
 
-        return { code: '00', message: 'Thanh toán thành công', orderId: firstOrderId };
+        return {
+          code: '00',
+          message: 'Thanh toán thành công',
+          orderId: firstOrderId,
+          orderIds,
+        };
       } else {
         // 🟢 Thanh toán thất bại hoặc khách đã bấm Hủy trên cổng VNPay:
         // Tự động hoàn lại tồn kho và chuyển trạng thái TẤT CẢ đơn hàng con sang CANCELLED
@@ -253,6 +264,7 @@ export class PaymentsService {
           code: responseCode,
           message: 'Giao dịch bị hủy hoặc không thành công',
           orderId: firstOrderId,
+          orderIds,
         };
       }
     } else {

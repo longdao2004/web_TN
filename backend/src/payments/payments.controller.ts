@@ -50,10 +50,13 @@ export class PaymentsController {
   })
   async vnpayReturn(@Query() query: any, @Res() res: any) {
     const result = await this.paymentsService.vnpayReturn(query);
+    const orderIdsParam = result.orderIds?.length
+      ? result.orderIds.join(',')
+      : result.orderId || '';
 
-    // Redirect về Frontend hiển thị trang thành công / thất bại
+    // Redirect về Frontend hiển thị trang thành công / thất bại kèm đủ danh sách đơn hàng
     return res.redirect(
-      `http://localhost:3001/dat-hang-thanh-cong?code=${result.code}&message=${encodeURIComponent(result.message)}&orderId=${result.orderId || ''}`,
+      `http://localhost:3001/dat-hang-thanh-cong?code=${result.code}&message=${encodeURIComponent(result.message)}&orderId=${result.orderId || ''}&orderIds=${orderIdsParam}`,
     );
   }
 }
