@@ -55,7 +55,7 @@ export const AdminDashboardLayout = ({ children }: { children: ReactNode }) => {
       brandName="AgriAdmin"
       sidebarItems={sidebarItems}
       breadcrumb={[
-        { label: "Admin", href: "/admin" },
+        { label: "Kênh quản trị viên", href: "/admin" },
         { label: currentItem?.label || "Tổng quan" },
       ]}
     >

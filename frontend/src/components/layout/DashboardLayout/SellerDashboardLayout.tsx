@@ -60,7 +60,7 @@ export const SellerDashboardLayout = ({
       brandName="AgriSeller"
       sidebarItems={sidebarItems}
       breadcrumb={[
-        { label: "Seller Center", href: "/seller" },
+        { label: "Kênh người bán", href: "/seller" },
         { label: currentItem?.label || "Tổng quan" },
       ]}
     >

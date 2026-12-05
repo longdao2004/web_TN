@@ -157,19 +157,24 @@ export const Header = () => {
       onClick: () => router.push("/seller"),
     }] : []),
     
-    // Nếu là ADMIN thì chèn thêm nút Kênh Quản Trị
-    ...(user?.role === 'ADMIN' ? [{
-      label: "Kênh Quản Trị",
-      onClick: () => router.push("/admin"),
-    }] : []),
-    {
-      label: "Tài khoản",
-      onClick: () => router.push("/tai-khoan"),
-    },
-    {
-      label: "Đơn hàng của tôi",
-      onClick: () => router.push("/tai-khoan/don-hang"),
-    },
+    // Nếu là ADMIN thì tách biệt hoàn toàn: chỉ hiển thị Kênh Quản Trị và Đăng xuất
+    ...(user?.role === 'ADMIN'
+      ? [
+          {
+            label: "Kênh Quản Trị",
+            onClick: () => router.push("/admin"),
+          },
+        ]
+      : [
+          {
+            label: "Tài khoản",
+            onClick: () => router.push("/tai-khoan"),
+          },
+          {
+            label: "Đơn hàng của tôi",
+            onClick: () => router.push("/tai-khoan/don-hang"),
+          },
+        ]),
     { label: "Đăng xuất", onClick: handleLogout },
                   ]}
                 />

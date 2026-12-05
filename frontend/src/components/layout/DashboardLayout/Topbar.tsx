@@ -10,7 +10,7 @@ import {
   BreadcrumbLink,
   BreadcrumbSeparator,
 } from "@/components/ui";
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useAuthStore } from "@/store/auth.store";
 import { storeService } from '@/services/store.service';
 import { SellerNotificationPopover } from "./SellerNotificationPopover";
@@ -23,6 +23,7 @@ interface TopbarProps {
 
 export const Topbar = ({ onToggleSidebar, title, breadcrumb }: TopbarProps) => {
   const router = useRouter();
+  const pathname = usePathname();
   const logout = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user);
   const [storeId, setStoreId] = React.useState<string | null>(null);
@@ -52,15 +53,6 @@ export const Topbar = ({ onToggleSidebar, title, breadcrumb }: TopbarProps) => {
         { 
           label: "Trở về Trang chủ", 
           onClick: () => router.push("/") 
-        },
-        { 
-          label: "Bảng điều khiển Quản trị", 
-          onClick: () => router.push("/admin") 
-        },
-        { divider: true, label: "" },
-        { 
-          label: "Hồ sơ cá nhân", 
-          onClick: () => router.push("/tai-khoan/ho-so") 
         },
         { divider: true, label: "" },
         { label: "Đăng xuất", danger: true, onClick: handleLogout }, 

@@ -506,6 +506,7 @@ export default function CreateProductPage() {
                   <option value="thùng">Thùng</option>
                   <option value="lít">Lít</option>
                   <option value="túi">Túi</option>
+                  <option value="túi">Khối</option>
                 </select>
               </div>
             </div>

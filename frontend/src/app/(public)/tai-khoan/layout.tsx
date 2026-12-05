@@ -45,8 +45,10 @@ export default function AccountLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { token, logout } = useAuthStore();
+  const { token, user, logout } = useAuthStore();
   const [mounted, setMounted] = useState(false);
+
+  const isAdmin = user?.role === "ADMIN";
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -56,10 +58,16 @@ export default function AccountLayout({
   useEffect(() => {
     if (mounted && !token) {
       router.push("/dang-nhap");
+      return;
     }
-  }, [mounted, token, router]);
 
-  if (!mounted || !token) return null;
+    // Tách biệt hoàn toàn: Admin không sử dụng khu vực tài khoản mua hàng
+    if (mounted && isAdmin) {
+      router.replace("/admin");
+    }
+  }, [mounted, token, isAdmin, router]);
+
+  if (!mounted || !token || isAdmin) return null;
 
   const handleLogout = () => {
     logout();
