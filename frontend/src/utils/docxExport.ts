@@ -73,6 +73,7 @@ export const exportWarehouseDocx = async (
       {
         children: [
           // Tiêu ngữ
+          /*
           new Paragraph({
             alignment: AlignmentType.CENTER,
             children: [
@@ -90,7 +91,7 @@ export const exportWarehouseDocx = async (
             spacing: { after: 200 },
             children: [new TextRun({ text: "---o0o---", size: 20 })],
           }),
-
+          */
           // Tiêu đề biên bản
           new Paragraph({
             alignment: AlignmentType.CENTER,
