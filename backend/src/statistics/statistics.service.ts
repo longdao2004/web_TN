@@ -399,12 +399,22 @@ export class StatisticsService {
       createdAt: r.createdAt,
     }));
 
+    const extractReceiverName = (shippingAddress?: string | null) => {
+      const base = (shippingAddress || '')
+        .split(' || [CANCEL_INFO]:')[0]
+        .split(' || [ADMIN_REMIND]:')[0];
+      const marker = ' || [RECEIVER_NAME]:';
+      if (!base.includes(marker)) return null;
+      return base.split(marker)[1]?.trim() || null;
+    };
+
     // Đơn hàng xuất CSV
     const recentOrdersForExport = filteredOrders.map((o) => ({
       id: o.id,
       createdAt: o.createdAt,
-      customerName: o.user?.fullName || 'Khách lẻ',
-      phone: o.user?.phone || o.phone || 'Chưa cập nhật',
+      customerName:
+        extractReceiverName(o.shippingAddress) || o.user?.fullName || 'Khách lẻ',
+      phone: o.phone || o.user?.phone || 'Chưa cập nhật',
       totalAmount: o.items.reduce((s, it) => s + it.quantity * it.priceAtPurchase, 0),
       paymentMethod: o.payment?.provider || 'COD',
       status: o.status,
@@ -561,14 +571,23 @@ export class StatisticsService {
     }
 
     // 5. Lấy 5 đơn hàng mới nhất toàn sàn
-    const recentOrders = orders.slice(0, 5).map((o) => ({
-      id: o.id,
-      customerName: o.user?.fullName || 'Khách vãng lai',
-      storeName: o.store?.name || 'Cửa hàng nông sản',
-      totalAmount: o.totalAmount,
-      status: o.status,
-      createdAt: o.createdAt,
-    }));
+    const recentOrders = orders.slice(0, 5).map((o) => {
+      const base = (o.shippingAddress || '')
+        .split(' || [CANCEL_INFO]:')[0]
+        .split(' || [ADMIN_REMIND]:')[0];
+      const marker = ' || [RECEIVER_NAME]:';
+      const receiverName = base.includes(marker)
+        ? base.split(marker)[1]?.trim() || null
+        : null;
+      return {
+        id: o.id,
+        customerName: receiverName || o.user?.fullName || 'Khách vãng lai',
+        storeName: o.store?.name || 'Cửa hàng nông sản',
+        totalAmount: o.totalAmount,
+        status: o.status,
+        createdAt: o.createdAt,
+      };
+    });
 
     return {
       totalRevenue,

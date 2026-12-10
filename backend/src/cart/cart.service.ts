@@ -115,6 +115,7 @@ export class CartService {
         productName: item.product.name,
         imageUrl: item.product.imageUrl,
         unit: item.product.unit,
+        specification: latestBatch?.specification || null,
         quantity: item.quantity,
         pricePerUnit: currentPrice,
         subTotal: currentPrice * item.quantity,

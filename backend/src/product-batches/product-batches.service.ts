@@ -118,8 +118,11 @@ export class ProductBatchesService {
       where: { productBatchId: batchId },
     });
     if (orders) {
+      const isExpired = new Date(batch.expiryDate).getTime() <= Date.now();
       throw new ForbiddenException(
-        'Không thể xóa lô hàng đã có người đặt mua. Hãy cập nhật số lượng về 0 thay vì xóa.',
+        isExpired
+          ? 'Lô hàng này đã hết hạn và đã có đơn đặt mua nên hệ thống đã tự động ngừng bán, đồng thời giữ lại để đối soát và truy xuất nguồn gốc (không thể xóa).'
+          : 'Không thể xóa vì lô hàng này đã có đơn đặt mua (cần giữ lại để đối soát và truy xuất nguồn gốc). Nếu muốn ngừng bán sớm, vui lòng sửa số lượng của lô về 0.',
       );
     }
 

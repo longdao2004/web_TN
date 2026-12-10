@@ -94,7 +94,7 @@ export class UsersService {
     async updateRole(id: string, updateRoleDto: UpdateRoleDto, currentAdminId?: string) {
     // 1. CẤM TUYỆT ĐỐI việc nâng người dùng thành Quản trị viên (ADMIN) qua giao diện này
     if (updateRoleDto.role === Role.ADMIN) {
-      throw new BadRequestException('Bảo mật: Không được phép cấp quyền Quản trị viên (ADMIN) từ giao diện này!');
+      throw new BadRequestException('Bảo mật: Không được phép cấp quyền Quản trị viên từ giao diện này!');
     }
 
     // 2. Chặn Admin tự hạ quyền của chính mình
@@ -115,7 +115,7 @@ export class UsersService {
         where: { ownerId: id },
       });
       if (!store) {
-        throw new BadRequestException('Người dùng này chưa nộp hồ sơ gian hàng, không thể cấp quyền SELLER!');
+        throw new BadRequestException('Người dùng này chưa nộp hồ sơ gian hàng, không thể cấp quyền Người bán!');
       }
     }
 

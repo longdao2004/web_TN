@@ -14,6 +14,6 @@ export class UpdateOrderStatusDto {
   // Cho phép gửi kèm lý do hủy đơn khi Admin/Seller chuyển trạng thái sang CANCELLED
   @ApiPropertyOptional({ description: 'Lý do hủy đơn hàng' })
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'Lý do hủy đơn phải là chuỗi ký tự' })
   cancelReason?: string;
 }

@@ -13,17 +13,25 @@ import { Role } from '../auth/role.enum';
 export class OrderService {
   constructor(private prisma: PrismaService) {}
 
-  // Lấy địa chỉ giao hàng gốc, loại bỏ các thẻ ghi chú ẩn
+  // Gắn tên người nhận hàng vào chuỗi lưu trữ (không cần thay đổi DB Schema)
+  private buildStoredAddress(shippingAddress: string, receiverName?: string) {
+    const cleanAddr = (shippingAddress || '').trim();
+    const cleanName = (receiverName || '').trim();
+    return cleanName ? `${cleanAddr} || [RECEIVER_NAME]:${cleanName}` : cleanAddr;
+  }
+
+  // Lấy địa chỉ giao hàng gốc (giữ nguyên thẻ [RECEIVER_NAME] nếu có), loại bỏ các thẻ ghi chú hủy/nhắc
   private getCleanAddress(shippingAddress: string) {
     return (shippingAddress || '')
       .split(' || [CANCEL_INFO]:')[0]
       .split(' || [ADMIN_REMIND]:')[0];
   }
 
-  // Bóc tách thông tin hủy đơn và lời nhắc nhở khẩn cấp từ Admin lưu kèm trong shippingAddress (không cần sửa DB Schema)
+  // Bóc tách thông tin người nhận, hủy đơn và lời nhắc nhở khẩn cấp từ Admin lưu kèm trong shippingAddress (không cần sửa DB Schema)
   private parseCancelInfo(order: any) {
     if (!order) return order;
     let cleanAddress = order.shippingAddress || '';
+    let receiverName: string | null = null;
     let cancelledBy: string | null = null;
     let cancelReason: string | null = null;
     let adminRemind: string | null = null;
@@ -44,9 +52,17 @@ export class OrderService {
       cancelReason = reasonParts.join('|') || null;
     }
 
+    const receiverMarker = ' || [RECEIVER_NAME]:';
+    if (cleanAddress.includes(receiverMarker)) {
+      const [before, nameText] = cleanAddress.split(receiverMarker);
+      cleanAddress = before;
+      receiverName = nameText?.trim() || null;
+    }
+
     return {
       ...order,
       shippingAddress: cleanAddress,
+      receiverName: receiverName || order.user?.fullName || null,
       cancelledBy,
       cancelReason,
       adminRemind,
@@ -103,7 +119,7 @@ export class OrderService {
             storeId: product.storeId,
             totalAmount,
             shippingFee, // Lưu phí ship vào database
-            shippingAddress: dto.shippingAddress,
+            shippingAddress: this.buildStoredAddress(dto.shippingAddress, dto.receiverName),
             phone: dto.phone,
             status: OrderStatus.PENDING,
             items: {
@@ -227,7 +243,7 @@ export class OrderService {
             storeId,
             totalAmount: finalStoreTotal,
             shippingFee: storeShippingFee, // Lưu phí ship vào database
-            shippingAddress: dto.shippingAddress,
+            shippingAddress: this.buildStoredAddress(dto.shippingAddress, dto.receiverName),
             phone: dto.phone,
             status: OrderStatus.PENDING,
             items: {
@@ -396,7 +412,7 @@ export class OrderService {
     // Admin không đóng gói (PACKING) hay đi giao hàng (SHIPPING) thay cho Shop/Shipper!
     if (userRole === Role.ADMIN && status !== OrderStatus.CANCELLED) {
       throw new BadRequestException(
-        'Quản trị viên chỉ có quyền can thiệp HỦY ĐƠN (CANCELLED) khi có sự cố hoặc khiếu nại! Tiến trình đóng gói và giao vận do Chủ shop thực hiện.',
+        'Quản trị viên chỉ có quyền can thiệp HỦY ĐƠN khi có sự cố hoặc khiếu nại! Tiến trình đóng gói và giao vận do Chủ cửa hàng thực hiện.',
       );
     }
 

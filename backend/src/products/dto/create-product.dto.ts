@@ -23,7 +23,7 @@ export class CreateProductDto {
 
   @ApiPropertyOptional({ example: 'https://link.com/image.jpg' })
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'Đường dẫn ảnh sản phẩm không hợp lệ' })
   imageUrl?: string;
 
   @ApiPropertyOptional({ example: 'Mộc Châu, Sơn La' })
@@ -39,12 +39,12 @@ export class CreateProductDto {
   // --- Khóa ngoại ---
   @ApiProperty({ example: 'category-uuid' })
   @IsNotEmpty({ message: 'Vui lòng chọn danh mục cho sản phẩm' })
-  @IsString()
+  @IsString({ message: 'Mã danh mục không hợp lệ' })
   categoryId!: string;
 
   @ApiProperty({ example: 'store-uuid' })
   @IsNotEmpty({ message: 'Vui lòng chọn cửa hàng' })
-  @IsString()
+  @IsString({ message: 'Mã cửa hàng không hợp lệ' })
   storeId!: string;
 
   // --- Thông tin Lô hàng đầu tiên (Bắt buộc) ---
@@ -84,11 +84,11 @@ export class CreateProductDto {
   // --- Bổ sung Quy cách & Điều kiện bảo quản ---
   @ApiPropertyOptional({ example: 'Đóng hộp 500g, hút chân không' })
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'Quy cách đóng gói phải là chuỗi ký tự' })
   specification?: string;
 
   @ApiPropertyOptional({ example: 'Bảo quản ngăn mát tủ lạnh 2 - 5°C' })
   @IsOptional()
-  @IsString()
+  @IsString({ message: 'Điều kiện bảo quản phải là chuỗi ký tự' })
   storageCondition?: string;
 }

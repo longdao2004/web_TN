@@ -14,6 +14,6 @@ export function checkRole(req: any, allowedRoles: string[]): void {
     !req.user.role ||
     !allowedRoles.includes(req.user.role)
   ) {
-    throw new UnauthorizedException('Access denied: Insufficient permissions.');
+    throw new UnauthorizedException('Truy cập bị từ chối: Bạn không có quyền thực hiện thao tác này.');
   }
 }

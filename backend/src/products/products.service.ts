@@ -8,6 +8,7 @@ import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { Role } from '../auth/role.enum';
+import { parseCertificate } from '../certificates/certificate-meta.helper';
 
 @Injectable()
 export class ProductsService {
@@ -147,14 +148,18 @@ export class ProductsService {
         orderBy: orderByClause,
       })
       .then((products) => {
+        const mapped = products.map((p) => ({
+          ...p,
+          certificates: (p.certificates || []).map((c) => parseCertificate(c)),
+        }));
         if (filters?.sortBy === 'price') {
-          return products.sort((a, b) => {
+          return mapped.sort((a, b) => {
             const priceA = a.batches?.[0]?.price || 0;
             const priceB = b.batches?.[0]?.price || 0;
             return filters.order === 'desc' ? priceB - priceA : priceA - priceB;
           });
         }
-        return products;
+        return mapped;
       });
   }
 
@@ -196,7 +201,10 @@ export class ProductsService {
       throw new NotFoundException('Sản phẩm không tồn tại hoặc gian hàng đã ngừng kinh doanh!');
     }
 
-    return product;
+    return {
+      ...product,
+      certificates: (product.certificates || []).map((c) => parseCertificate(c)),
+    };
   }
 
   // 4. CẬP NHẬT SẢN PHẨM (Kiểm tra quyền sở hữu BOLA/IDOR)

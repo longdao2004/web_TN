@@ -6,6 +6,6 @@ import { Type } from 'class-transformer';
 export class UpdateProductDto extends PartialType(CreateProductDto) {
   @IsOptional()
   @Type(() => Number)
-  @IsNumber()
+  @IsNumber({}, { message: 'Số lượng tồn kho phải là một số hợp lệ' })
   stock?: number;
 }

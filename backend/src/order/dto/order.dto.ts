@@ -10,6 +10,15 @@ import {
 
 export class CreateOrderDto {
   @ApiProperty({
+    example: 'Nguyễn Văn A',
+    description: 'Họ và tên người nhận hàng',
+    required: false,
+  })
+  @IsString({ message: 'Họ tên người nhận phải là chuỗi văn bản' })
+  @IsOptional()
+  receiverName?: string;
+
+  @ApiProperty({
     example: '123 Đường Cầu Giấy, Hà Nội',
     description: 'Địa chỉ giao hàng',
   })
@@ -26,13 +35,13 @@ export class CreateOrderDto {
   phone!: string;
 
   @ApiProperty({ required: false, description: 'ID sản phẩm nếu Mua Ngay' })
-  @IsString()
+  @IsString({ message: 'Mã sản phẩm không hợp lệ' })
   @IsOptional()
   productId?: string;
 
   @ApiProperty({ required: false, description: 'Số lượng nếu Mua Ngay' })
-  @IsNumber()
-  @Min(1)
+  @IsNumber({}, { message: 'Số lượng phải là một số hợp lệ' })
+  @Min(1, { message: 'Số lượng tối thiểu là 1' })
   @IsOptional()
   quantity?: number;
 
@@ -41,8 +50,8 @@ export class CreateOrderDto {
     description: 'Danh sách ID các mục trong giỏ hàng được chọn để thanh toán',
     type: [String],
   })
-  @IsArray()
-  @IsString({ each: true })
+  @IsArray({ message: 'Danh sách sản phẩm thanh toán không hợp lệ' })
+  @IsString({ each: true, message: 'Mã sản phẩm trong giỏ hàng không hợp lệ' })
   @IsOptional()
   cartItemIds?: string[];
     @ApiProperty({

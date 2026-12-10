@@ -7,6 +7,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateCertificateDto } from './dto/create-certificate.dto';
 import { UpdateCertificateDto } from './dto/update-certificate.dto';
 import { Role } from '../auth/role.enum';
+import {
+  packCertificateName,
+  parseCertificate,
+} from './certificate-meta.helper';
 
 @Injectable()
 export class CertificatesService {
@@ -32,24 +36,35 @@ export class CertificatesService {
       );
     }
 
-    return this.prisma.certificate.create({
+    const packedName = packCertificateName(
+      createCertificateDto.name,
+      createCertificateDto.issuer,
+      createCertificateDto.expiryDate,
+    );
+
+    const created = await this.prisma.certificate.create({
       data: {
         productId: createCertificateDto.productId,
-        name: createCertificateDto.name,
-        imageUrl: createCertificateDto.imageUrl,
+        name: packedName,
+        imageUrl:
+          createCertificateDto.imageUrl ||
+          'https://res.cloudinary.com/demo/image/upload/v1312461204/sample.jpg',
         issueDate: new Date(createCertificateDto.issueDate),
       },
     });
+
+    return parseCertificate(created);
   }
 
   /**
    * Lấy danh sách chứng nhận của một sản phẩm.
    */
   async findByProduct(productId: string) {
-    return this.prisma.certificate.findMany({
+    const certs = await this.prisma.certificate.findMany({
       where: { productId },
       orderBy: { issueDate: 'desc' }, // Chứng nhận mới nhất hiện trước
     });
+    return certs.map((c) => parseCertificate(c));
   }
 
   /**
@@ -75,14 +90,36 @@ export class CertificatesService {
       );
     }
 
-    const updateData: any = { ...updateCertificateDto };
-    if (updateData.issueDate)
-      updateData.issueDate = new Date(updateData.issueDate);
+    const existingParsed = parseCertificate(certificate);
+    const nextName =
+      updateCertificateDto.name !== undefined
+        ? updateCertificateDto.name
+        : existingParsed.name;
+    const nextIssuer =
+      updateCertificateDto.issuer !== undefined
+        ? updateCertificateDto.issuer
+        : existingParsed.issuer;
+    const nextExpiryDate =
+      updateCertificateDto.expiryDate !== undefined
+        ? updateCertificateDto.expiryDate
+        : existingParsed.expiryDate;
 
-    return this.prisma.certificate.update({
+    const updateData: any = {
+      name: packCertificateName(nextName, nextIssuer, nextExpiryDate),
+    };
+    if (updateCertificateDto.imageUrl !== undefined) {
+      updateData.imageUrl = updateCertificateDto.imageUrl;
+    }
+    if (updateCertificateDto.issueDate) {
+      updateData.issueDate = new Date(updateCertificateDto.issueDate);
+    }
+
+    const updated = await this.prisma.certificate.update({
       where: { id: certificateId },
       data: updateData,
     });
+
+    return parseCertificate(updated);
   }
 
   /**
