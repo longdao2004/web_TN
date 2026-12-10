@@ -40,6 +40,8 @@ export const StoreProducts = ({ products }: StoreProductsProps) => {
                 image: product.image || "/images/products/cachuabi.avif",
                 unit: product.unit || "kg",
                 isExpired: product.isExpired,
+                isNew: product.isNew,
+                soldCount: product.soldCount || 0,
               }} 
             />
           ))}

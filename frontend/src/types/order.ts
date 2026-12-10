@@ -1,9 +1,16 @@
+export interface OrderProductBatch {
+  id: string;
+  harvestDate?: string;
+  expiryDate?: string;
+}
+
 export interface OrderProduct {
   id: string;
   name: string;
   image: string;
   price: number;
   quantity: number;
+  batch?: OrderProductBatch;
 }
 
 export interface Order {

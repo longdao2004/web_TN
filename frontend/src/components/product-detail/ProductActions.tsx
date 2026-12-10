@@ -23,6 +23,8 @@ export const ProductActions = ({ product }: { product: Product }) => {
     image: product.image || "",
     price: product.salePrice || product.price,
     originalPrice: product.salePrice ? product.price : undefined,
+    unit: product.unit || "kg",
+    specification: (product as any).batch?.specification || undefined,
     quantity: quantity,
     maxQuantity: product.stock,
     logisticsTier: (product as any).logisticsTier || 'DRY_STABLE',
@@ -57,7 +59,12 @@ export const ProductActions = ({ product }: { product: Product }) => {
         },
       });
     } catch (err: any) {
-      toast.error(err?.message || "Không thể thêm vào giỏ hàng");
+      if (err?.message === "UNAUTHORIZED") {
+        toast.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!");
+        router.push("/dang-nhap");
+      } else {
+        toast.error(err?.message || "Không thể thêm vào giỏ hàng");
+      }
     }
   };
 

@@ -105,6 +105,13 @@ export default function OrderTrackingPage() {
               quantity: item.quantity || 1,
               image:
                 product?.imageUrl || "/images/products/cachuabi.avif",
+              batch: item.batch
+                ? {
+                    id: item.batch.id,
+                    harvestDate: item.batch.harvestDate,
+                    expiryDate: item.batch.expiryDate,
+                  }
+                : undefined,
             };
           }),
           store: {
@@ -113,8 +120,8 @@ export default function OrderTrackingPage() {
             logo: firstStore?.logoUrl || undefined,
           },
           deliveryInfo: {
-            name: foundOrder.user?.fullName || "Khách hàng",
-            phone: foundOrder.user?.phone || "Không có",
+            name: foundOrder.receiverName || foundOrder.user?.fullName || "Khách hàng",
+            phone: foundOrder.phone || foundOrder.user?.phone || "Không có",
             address: foundOrder.shippingAddress || "Chưa cung cấp",
             trackingNumber: formatOrderCode(foundOrder.id, foundOrder.createdAt),
           },

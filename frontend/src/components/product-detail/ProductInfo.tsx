@@ -61,6 +61,15 @@ export const ProductInfo = ({ product }: ProductInfoProps) => {
 
         <div className="w-px h-4 bg-gray-300 hidden sm:block"></div>
 
+        <div className="text-gray-500">
+          Đã bán{" "}
+          <span className="font-semibold text-gray-900">
+            {product.soldCount || 0}
+          </span>
+        </div>
+
+        <div className="w-px h-4 bg-gray-300 hidden sm:block"></div>
+
         {/* 🟢 ĐÃ SỬA: Dùng formatProductCode đồng bộ với Kênh người bán */}
         <div className="text-gray-500">
           Mã SP:{" "}
@@ -72,9 +81,14 @@ export const ProductInfo = ({ product }: ProductInfoProps) => {
 
       {/* Price */}
       <div className="mt-4 p-4 rounded-2xl bg-gray-50 flex items-end gap-3 flex-wrap">
-        <span className="text-3xl sm:text-4xl font-extrabold text-[var(--color-primary)] tracking-tight">
-          {formatPrice(product.salePrice || product.price)}
-        </span>
+        <div className="flex items-baseline gap-1.5">
+          <span className="text-3xl sm:text-4xl font-extrabold text-[var(--color-primary)] tracking-tight">
+            {formatPrice(product.salePrice || product.price)}
+          </span>
+          <span className="text-base sm:text-lg font-semibold text-gray-500">
+            / {product.unit || "kg"}
+          </span>
+        </div>
 
         {/* Ẩn tag giảm giá nếu giá bán bằng giá gốc */}
         {product.salePrice && product.salePrice < product.price && (

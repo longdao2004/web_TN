@@ -79,14 +79,11 @@ export const OrderSummary: React.FC<OrderSummaryProps> = ({
           </div>
         )}
 
-        <div className="pt-4 mt-4 border-t border-gray-100 flex justify-between items-end">
+        <div className="pt-4 mt-4 border-t border-gray-100 flex justify-between items-center">
           <span className="text-gray-900 font-bold">Tổng thanh toán</span>
           <div className="text-right">
             <span className="block text-2xl font-black text-emerald-600">
               {formatCurrency(total)}
-            </span>
-            <span className="text-xs text-gray-500 mt-1 block">
-              (Đã bao gồm VAT nếu có)
             </span>
           </div>
         </div>

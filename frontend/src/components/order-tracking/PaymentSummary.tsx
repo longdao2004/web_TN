@@ -40,7 +40,6 @@ export const PaymentSummary = ({ order }: PaymentSummaryProps) => {
             <span className="text-xl font-black text-emerald-600 block">
               {order.totalAmount.toLocaleString('vi-VN')}đ
             </span>
-            <span className="text-xs text-gray-400 font-medium">Đã bao gồm VAT (nếu có)</span>
           </div>
         </div>
       </div>

@@ -1,8 +1,9 @@
 import React from "react";
 import Link from "next/link";
 import { OrderProduct } from "@/types/order";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag, Layers } from "lucide-react";
 import Image from "next/image";
+import { formatBatchCode } from "@/utils/order";
 
 interface PurchasedProductsProps {
   products: OrderProduct[];
@@ -38,6 +39,24 @@ export const PurchasedProducts = ({ products }: PurchasedProductsProps) => {
                 <h3 className="text-sm sm:text-base font-semibold text-gray-900 line-clamp-2 group-hover:text-emerald-600 transition-colors">
                   {product.name}
                 </h3>
+                {product.batch && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs text-gray-500">
+                    <span className="inline-flex items-center gap-1 font-mono font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md">
+                      <Layers className="w-3 h-3" />
+                      {formatBatchCode(product.name, product.batch.harvestDate, product.batch.id)}
+                    </span>
+                    {product.batch.harvestDate && (
+                      <span>
+                        Thu hoạch: {new Date(product.batch.harvestDate).toLocaleDateString("vi-VN")}
+                      </span>
+                    )}
+                    {product.batch.expiryDate && (
+                      <span>
+                        • HSD: {new Date(product.batch.expiryDate).toLocaleDateString("vi-VN")}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="flex justify-between items-end mt-auto pt-2">
                   <div className="text-gray-500 text-sm">
                     {product.price.toLocaleString("vi-VN")}đ{" "}

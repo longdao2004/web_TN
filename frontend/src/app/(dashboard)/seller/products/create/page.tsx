@@ -184,6 +184,7 @@ export default function CreateProductPage() {
           });
         } catch (certError: any) {
           console.error("Cảnh báo đính kèm chứng nhận:", certError);
+          toast.warning("Đã tạo sản phẩm, nhưng chưa lưu được chứng nhận: " + (certError?.message || "Vui lòng thêm lại ở mục Chứng nhận"));
         }
       }
 

@@ -14,7 +14,6 @@ import {
   StoreGrid,
   FeaturedStores,
   StorePagination,
-  RegisterStoreBanner,
 } from "@/components/store-list";
 
 import { storeService } from "@/services/store.service";
@@ -69,9 +68,6 @@ export default async function StoreListPage({ searchParams }: Props) {
             </BreadcrumbList>
           </Breadcrumb>
         </div>
-
-        {/* DUY NHẤT 1 BANNER MỚI TUYỆT ĐẸP Ở ĐẦU TRANG */}
-        <RegisterStoreBanner />
 
         {error ? (
           <div className="py-20 text-center text-red-500 bg-white rounded-xl shadow-sm border border-red-100 mt-6">

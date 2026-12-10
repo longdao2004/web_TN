@@ -1,7 +1,8 @@
 import React from "react";
 import { OrderProduct } from "@/types/order";
 import Image from "next/image";
-import { Store } from "lucide-react";
+import { Store, Layers } from "lucide-react";
+import { formatBatchCode } from "@/utils/order";
 
 export interface PurchasedOrderGroup {
   id: string;
@@ -59,6 +60,19 @@ export const PurchasedProducts = ({
                       <h3 className="text-sm sm:text-base font-semibold text-gray-900 truncate">
                         {product.name}
                       </h3>
+                      {product.batch && (
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-gray-500">
+                          <span className="inline-flex items-center gap-1 font-mono font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded">
+                            <Layers className="w-3 h-3" />
+                            {formatBatchCode(product.name, product.batch.harvestDate, product.batch.id)}
+                          </span>
+                          {product.batch.expiryDate && (
+                            <span>
+                              HSD: {new Date(product.batch.expiryDate).toLocaleDateString("vi-VN")}
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <div className="flex justify-between items-center mt-2">
                         <div className="text-gray-500 text-sm">
                           {product.price.toLocaleString("vi-VN")}đ{" "}
@@ -113,6 +127,19 @@ export const PurchasedProducts = ({
                 <h3 className="text-sm sm:text-base font-semibold text-gray-900 truncate">
                   {product.name}
                 </h3>
+                {product.batch && (
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-gray-500">
+                    <span className="inline-flex items-center gap-1 font-mono font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded">
+                      <Layers className="w-3 h-3" />
+                      {formatBatchCode(product.name, product.batch.harvestDate, product.batch.id)}
+                    </span>
+                    {product.batch.expiryDate && (
+                      <span>
+                        HSD: {new Date(product.batch.expiryDate).toLocaleDateString("vi-VN")}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="flex justify-between items-center mt-2">
                   <div className="text-gray-500 text-sm">
                     {product.price.toLocaleString("vi-VN")}đ{" "}

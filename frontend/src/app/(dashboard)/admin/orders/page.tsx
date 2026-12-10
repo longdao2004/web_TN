@@ -23,7 +23,8 @@ import {
   Bell,
 } from "lucide-react";
 import { orderService } from "@/services/order.service";
-import { formatOrderCode } from "@/utils/order";
+import { formatOrderCode, formatBatchCode } from "@/utils/order";
+import { toast } from "sonner";
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
@@ -52,7 +53,7 @@ export default function AdminOrdersPage() {
       setOrders(Array.isArray(data) ? data : []);
     } catch (error: any) {
       console.error("Lỗi tải đơn hàng toàn sàn:", error);
-      alert("Lỗi tải đơn hàng: " + error.message);
+      toast.error("Lỗi tải đơn hàng: " + error.message);
     } finally {
       setIsLoading(false);
     }
@@ -79,7 +80,13 @@ export default function AdminOrdersPage() {
     const matchId =
       (order.id || "").toLowerCase().includes(term) ||
       formatOrderCode(order.id, order.createdAt).toLowerCase().includes(term);
-    const matchCustomer = (order.user?.fullName || "").toLowerCase().includes(term);
+    const matchCustomer = (
+      order.receiverName ||
+      order.user?.fullName ||
+      ""
+    )
+      .toLowerCase()
+      .includes(term);
     const matchStore = (order.store?.name || "").toLowerCase().includes(term);
     const matchPhone = (order.phone || order.user?.phone || "").includes(term);
 
@@ -103,11 +110,11 @@ export default function AdminOrdersPage() {
     try {
       setIsUpdating(true);
       await orderService.updateOrderStatus(orderId, "CANCELLED", cancelReason);
-      alert("Đã can thiệp hủy đơn hàng thành công! Nông sản đã được hoàn về kho.");
+      toast.success("Đã can thiệp hủy đơn hàng thành công! Nông sản đã được hoàn về kho.");
       setSelectedOrder(null);
       fetchOrders();
     } catch (error: any) {
-      alert("Lỗi can thiệp đơn: " + error.message);
+      toast.error("Lỗi can thiệp đơn: " + error.message);
     } finally {
       setIsUpdating(false);
     }
@@ -118,11 +125,11 @@ export default function AdminOrdersPage() {
     try {
       setIsReminding(true);
       await orderService.remindOrder(orderId, remindMessage);
-      alert("Đã gửi thông báo nhắc nhở khẩn cấp tới Gian hàng!");
+      toast.success("Đã gửi thông báo nhắc nhở khẩn cấp tới Gian hàng!");
       setSelectedOrder(null);
       fetchOrders();
     } catch (error: any) {
-      alert("Lỗi gửi nhắc nhở: " + error.message);
+      toast.error("Lỗi gửi nhắc nhở: " + error.message);
     } finally {
       setIsReminding(false);
     }
@@ -369,7 +376,7 @@ export default function AdminOrdersPage() {
                       <td className="p-4">
                         <div className="space-y-0.5">
                           <p className="font-semibold text-gray-900">
-                            {order.user?.fullName || "Khách mua"}
+                            {order.receiverName || order.user?.fullName || "Khách mua"}
                           </p>
                           <p className="text-xs text-gray-400">
                             {order.phone || order.user?.phone || "Chưa có SĐT"}
@@ -490,7 +497,7 @@ export default function AdminOrdersPage() {
                     )}
                   </div>
                   <p className="text-gray-900 font-semibold">
-                    {selectedOrder.user?.fullName || "Khách mua"}
+                    {selectedOrder.receiverName || selectedOrder.user?.fullName || "Khách mua"}
                   </p>
                   <p className="flex items-center gap-1 text-gray-600">
                     <Phone className="w-3.5 h-3.5 text-gray-400" />
@@ -556,7 +563,19 @@ export default function AdminOrdersPage() {
                         />
                         <div>
                           <p className="font-bold text-gray-900">{item.product?.name}</p>
-                          <p className="text-gray-400">
+                          {item.batch && (
+                            <p className="text-[11px] text-gray-500 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                              <span className="font-mono font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded">
+                                {formatBatchCode(item.product?.name, item.batch.harvestDate, item.batch.id)}
+                              </span>
+                              {item.batch.expiryDate && (
+                                <span>
+                                  HSD: {new Date(item.batch.expiryDate).toLocaleDateString("vi-VN")}
+                                </span>
+                              )}
+                            </p>
+                          )}
+                          <p className="text-gray-400 mt-0.5">
                             Đơn giá: {item.priceAtPurchase?.toLocaleString("vi-VN")}đ
                           </p>
                         </div>

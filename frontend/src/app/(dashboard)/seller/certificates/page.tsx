@@ -4,6 +4,7 @@ import { Plus, X, Award, Edit, Trash2 } from "lucide-react";
 import { storeService } from "@/services/store.service";
 import { productService } from "@/services/product.service";
 import { certificateService } from "@/services/certificate.service";
+import { toast } from "sonner";
 
 export default function SellerCertificatesPage() {
   const [isLoading, setIsLoading] = useState(true);
@@ -91,7 +92,7 @@ export default function SellerCertificatesPage() {
       !formData.issueDate ||
       !formData.expiryDate
     ) {
-      return alert("Vui lòng điền đủ các thông tin!");
+      return toast.error("Vui lòng điền đủ các thông tin!");
     }
 
     try {
@@ -105,7 +106,7 @@ export default function SellerCertificatesPage() {
         imageUrl:
           "https://res.cloudinary.com/demo/image/upload/v1312461204/sample.jpg",
       });
-      alert("Thêm chứng nhận thành công!");
+      toast.success("Thêm chứng nhận thành công!");
       setIsModalOpen(false);
       setFormData((prev) => ({
         ...prev,
@@ -116,7 +117,7 @@ export default function SellerCertificatesPage() {
       }));
       fetchData();
     } catch (error: any) {
-      alert("Lỗi: " + error.message);
+      toast.error("Lỗi: " + error.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -127,7 +128,7 @@ export default function SellerCertificatesPage() {
     setEditingCert(cert);
     setEditFormData({
       name: cert.name || "",
-      issuer: cert.issuer || "Bộ Nông Nghiệp & PTNT",
+      issuer: cert.issuer || "",
       issueDate: cert.issueDate
         ? new Date(cert.issueDate).toISOString().split("T")[0]
         : "",
@@ -142,21 +143,25 @@ export default function SellerCertificatesPage() {
   const handleUpdateCertificate = async () => {
     if (!editingCert) return;
     if (!editFormData.name || !editFormData.issueDate) {
-      return alert("Vui lòng điền đủ tên chứng nhận và ngày cấp!");
+      return toast.error("Vui lòng điền đủ tên chứng nhận và ngày cấp!");
     }
 
     try {
       setIsSubmitting(true);
       await certificateService.updateCertificate(editingCert.id, {
         name: editFormData.name.trim(),
+        issuer: editFormData.issuer.trim(),
         issueDate: new Date(editFormData.issueDate).toISOString(),
+        ...(editFormData.expiryDate
+          ? { expiryDate: new Date(editFormData.expiryDate).toISOString() }
+          : {}),
       });
-      alert("Cập nhật chứng nhận thành công!");
+      toast.success("Cập nhật chứng nhận thành công!");
       setIsEditModalOpen(false);
       setEditingCert(null);
       fetchData();
     } catch (error: any) {
-      alert("Lỗi: " + error.message);
+      toast.error("Lỗi: " + error.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -178,10 +183,10 @@ export default function SellerCertificatesPage() {
 
     try {
       await certificateService.deleteCertificate(certId);
-      alert("Xóa chứng nhận thành công!");
+      toast.success("Xóa chứng nhận thành công!");
       fetchData();
     } catch (error: any) {
-      alert("Lỗi xóa: " + (error.message || "Không thể xóa chứng nhận này"));
+      toast.error("Lỗi xóa: " + (error.message || "Không thể xóa chứng nhận này"));
     }
   };
 

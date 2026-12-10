@@ -64,16 +64,28 @@ export const LoginForm = () => {
       // Lưu token
       setToken(response.accessToken);
 
-      toast.success('Đăng nhập thành công!', {
-        description: 'Chào mừng bạn trở lại với AgriMarket.'
-      });
-      
       // Phân luồng tự động dựa vào chức vụ (role) của người dùng
       if (response.user.role === 'SELLER') {
+        toast.success('Đăng nhập thành công!', {
+          description: 'Chào mừng bạn trở lại Kênh Người Bán AgriMarket.',
+        });
         router.push('/seller'); // Đẩy vào Kênh Người bán
       } else if (response.user.role === 'ADMIN') {
+        toast.success('Đăng nhập thành công!', {
+          description: 'Chào mừng Quản trị viên trở lại hệ thống.',
+        });
         router.push('/admin'); // Đẩy vào Kênh Admin
+      } else if (response.user.hasStore) {
+        toast.info('Gian hàng của bạn đang chờ Quản trị viên phê duyệt!', {
+          description:
+            'Sau khi Admin duyệt, bạn sẽ tự động truy cập được vào Kênh Người Bán.',
+          duration: 5000,
+        });
+        router.push('/');
       } else {
+        toast.success('Đăng nhập thành công!', {
+          description: 'Chào mừng bạn trở lại với AgriMarket.',
+        });
         router.push('/'); // Khách hàng bình thường thì ra Trang chủ
       }
     } catch (error: unknown) {

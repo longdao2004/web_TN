@@ -58,6 +58,7 @@ function CheckoutContent() {
   }, [isBuyNow, buyNowItem, cartItems, selectedItemIds]);
 
   const [isMounted, setIsMounted] = useState(false);
+  const [fullNameText, setFullNameText] = useState("");
   const [phoneText, setPhoneText] = useState("");
   const [addressText, setAddressText] = useState("");
 
@@ -73,6 +74,7 @@ function CheckoutContent() {
   // Tự động điền dữ liệu người dùng
   useEffect(() => {
     if (user) {
+      setFullNameText(user.fullName || "");
       setPhoneText(user.phone || "");
       setAddressText(user.address || "");
     }
@@ -291,8 +293,8 @@ function CheckoutContent() {
     setIsSubmitting(true);
 
     try {
-      if (!phoneText || !addressText) {
-        toast.error("Vui lòng nhập đầy đủ số điện thoại và địa chỉ giao hàng!");
+      if (!fullNameText.trim() || !phoneText.trim() || !addressText.trim()) {
+        toast.error("Vui lòng nhập đầy đủ họ tên, số điện thoại và địa chỉ giao hàng!");
         setIsSubmitting(false);
         return;
       }
@@ -303,8 +305,9 @@ function CheckoutContent() {
         storeShippingFees[item.storeId] = item.fee;
       }
 
-      // Tạo payload đơn hàng: gửi đầy đủ địa chỉ, số điện thoại và phí vận chuyển từng gian hàng
+      // Tạo payload đơn hàng: gửi đầy đủ họ tên người nhận, địa chỉ, số điện thoại và phí vận chuyển từng gian hàng
       const payload: {
+        receiverName: string;
         shippingAddress: string;
         phone: string;
         shippingFee: number;
@@ -313,8 +316,9 @@ function CheckoutContent() {
         quantity?: number;
         cartItemIds?: string[];
       } = {
-        shippingAddress: addressText,
-        phone: phoneText,
+        receiverName: fullNameText.trim(),
+        shippingAddress: addressText.trim(),
+        phone: phoneText.trim(),
         shippingFee: summaryData.shippingFee,
         storeShippingFees,
       };
@@ -408,12 +412,13 @@ function CheckoutContent() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Họ và tên
+                    Họ và tên người nhận <span className="text-red-500">*</span>
                   </label>
                   <Input
-                    value={user?.fullName || "Khách hàng"}
-                    disabled
-                    className="bg-gray-50 text-gray-600 cursor-not-allowed"
+                    value={fullNameText}
+                    onChange={(e) => setFullNameText(e.target.value)}
+                    placeholder="Nhập họ và tên người nhận hàng..."
+                    required
                   />
                 </div>
                 <div>

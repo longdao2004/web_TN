@@ -74,7 +74,11 @@ export const OrderItems: React.FC<OrderItemsProps> = ({ items }) => {
                         {item.name}
                       </h4>
                     </Link>
-                    <p className="text-xs text-gray-500 mt-0.5">{item.category}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {item.price.toLocaleString("vi-VN")}đ / {item.unit || "kg"}{" "}
+                      <span className="text-gray-400">×</span>{" "}
+                      <span className="font-semibold text-gray-700">{item.quantity}</span>
+                    </p>
                   </div>
 
                   <div className="text-right flex-shrink-0">

@@ -51,6 +51,7 @@ export const orderService = {
   },
 
   createOrder: async (data: {
+    receiverName?: string;
     shippingAddress: string;
     phone: string;
     shippingFee?: number;

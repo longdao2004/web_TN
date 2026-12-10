@@ -25,6 +25,7 @@ import {
   exportOrdersDocx,
   exportProductsDocx,
 } from "@/utils/docxExport";
+import { toast } from "sonner";
 
 /* ================================================================== */
 /* HẰNG SỐ CẤU HÌNH & BẢN ĐỒ DỮ LIỆU                                  */
@@ -105,7 +106,7 @@ const fmtDate = (d: string) => new Date(d).toLocaleDateString("vi-VN");
 function exportOrdersCSV(data: any) {
   const orders = data?.recentOrdersForExport;
   if (!orders?.length) {
-    alert("Chưa có dữ liệu đơn hàng để xuất báo cáo!");
+    toast.warning("Chưa có dữ liệu đơn hàng để xuất báo cáo!");
     return;
   }
 
@@ -149,7 +150,7 @@ function exportOrdersCSV(data: any) {
     URL.revokeObjectURL(link.href);
   } catch (err) {
     console.error("Lỗi xuất file CSV:", err);
-    alert("Có lỗi khi tạo file CSV.");
+    toast.error("Có lỗi khi tạo file CSV.");
   }
 }
 
@@ -166,7 +167,7 @@ const LOGISTICS_MAP: Record<string, string> = {
 // Xuất danh mục sản phẩm & tồn kho ra CSV (có UTF-8 BOM \uFEFF)
 function exportProductsCSV(products: any[], storeName: string) {
   if (!products || products.length === 0) {
-    alert("Chưa có sản phẩm nào để xuất báo cáo!");
+    toast.warning("Chưa có sản phẩm nào để xuất báo cáo!");
     return;
   }
 
@@ -291,14 +292,14 @@ function exportProductsCSV(products: any[], storeName: string) {
     URL.revokeObjectURL(url);
   } catch (error) {
     console.error("Lỗi khi xuất Excel sản phẩm:", error);
-    alert("Có lỗi xảy ra khi xuất file báo cáo sản phẩm!");
+    toast.error("Có lỗi xảy ra khi xuất file báo cáo sản phẩm!");
   }
 }
 
 // Xuất danh sách kiểm kê lô hàng & hạn dùng ra CSV (Chuẩn FEFO, có UTF-8 BOM \uFEFF)
 function exportBatchesCSV(batches: any[], storeName: string) {
   if (!batches || batches.length === 0) {
-    alert("Chưa có dữ liệu lô hàng để xuất báo cáo!");
+    toast.warning("Chưa có dữ liệu lô hàng để xuất báo cáo!");
     return;
   }
 
@@ -435,7 +436,7 @@ function exportBatchesCSV(batches: any[], storeName: string) {
     URL.revokeObjectURL(url);
   } catch (error) {
     console.error("Lỗi khi xuất Excel lô hàng:", error);
-    alert("Có lỗi xảy ra khi xuất file báo cáo lô hàng!");
+    toast.error("Có lỗi xảy ra khi xuất file báo cáo lô hàng!");
   }
 }
 
@@ -550,7 +551,7 @@ export default function SellerDashboardPage() {
       exportProductsCSV(prods, shop);
     } catch (err: any) {
       console.error("Lỗi xuất file sản phẩm:", err);
-      alert("Không thể tải danh sách sản phẩm để xuất báo cáo!");
+      toast.error("Không thể tải danh sách sản phẩm để xuất báo cáo!");
     } finally {
       setIsExportingProducts(false);
     }
@@ -587,7 +588,7 @@ export default function SellerDashboardPage() {
       exportBatchesCSV(allBatches, shop);
     } catch (err: any) {
       console.error("Lỗi xuất file lô hàng:", err);
-      alert("Không thể tải danh sách lô hàng để xuất báo cáo!");
+      toast.error("Không thể tải danh sách lô hàng để xuất báo cáo!");
     } finally {
       setIsExportingBatches(false);
     }
@@ -597,12 +598,15 @@ export default function SellerDashboardPage() {
   const handleExportOrdersWord = async () => {
     try {
       const orders = data?.recentOrdersForExport || [];
-      if (orders.length === 0) return alert("Không có đơn hàng nào trong kỳ này!");
+      if (orders.length === 0) {
+        toast.warning("Không có đơn hàng nào trong kỳ này!");
+        return;
+      }
       const shop = data?.storeName || "Cửa hàng nông sản";
       await exportOrdersDocx(orders, shop);
     } catch (e: any) {
       console.error("Lỗi xuất Word đơn hàng:", e);
-      alert("Lỗi xuất Word: " + e.message);
+      toast.error("Lỗi xuất Word: " + e.message);
     }
   };
 
@@ -615,7 +619,7 @@ export default function SellerDashboardPage() {
       await exportProductsDocx(prods, shop);
     } catch (e: any) {
       console.error("Lỗi xuất Word sản phẩm:", e);
-      alert("Lỗi xuất Word: " + e.message);
+      toast.error("Lỗi xuất Word: " + e.message);
     } finally {
       setIsExportingProducts(false);
     }
@@ -674,7 +678,7 @@ export default function SellerDashboardPage() {
       );
     } catch (e: any) {
       console.error("Lỗi xuất Word lô hàng:", e);
-      alert("Lỗi xuất Word: " + e.message);
+      toast.error("Lỗi xuất Word: " + e.message);
     } finally {
       setIsExportingBatches(false);
     }

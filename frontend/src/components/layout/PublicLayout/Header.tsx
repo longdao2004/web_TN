@@ -8,7 +8,7 @@ import { SearchBox, Button, Avatar, Dropdown } from "@/components/ui";
 import { useCartStore } from "@/store/useCartStore";
 import { useAuthStore } from "@/store/auth.store";
 import { NotificationPopover } from "./NotificationPopover";
-import { ShoppingCart, Menu } from "lucide-react";
+import { ShoppingCart, Menu, Store } from "lucide-react";
 
 export const Header = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -114,6 +114,16 @@ export const Header = () => {
 
           {/* Hành động của người dùng */}
           <div className="flex items-center gap-2 sm:gap-4">
+            {(!isMounted || user?.role !== "ADMIN") && (
+              <Link
+                href={isMounted && user?.role === "SELLER" ? "/seller" : "/kenh-nguoi-ban"}
+                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors shrink-0"
+              >
+                <Store className="h-3.5 w-3.5" />
+                Kênh Người Bán
+              </Link>
+            )}
+
             <NotificationPopover />
 
             <Link href="/gio-hang">
@@ -236,6 +246,16 @@ export const Header = () => {
             >
               Liên hệ
             </Link>
+            {(!isMounted || user?.role !== "ADMIN") && (
+              <Link
+                href={isMounted && user?.role === "SELLER" ? "/seller" : "/kenh-nguoi-ban"}
+                className="inline-flex items-center gap-2 text-emerald-700 font-semibold hover:text-emerald-800 transition-colors"
+                onClick={() => setIsMobileMenuOpen(false)}
+              >
+                <Store className="h-4 w-4" />
+                Kênh Người Bán
+              </Link>
+            )}
             <div className="pt-4 border-t border-[var(--color-border)] flex flex-col space-y-4">
               {!isMounted ? null : isAuthenticated ? (
                 <>

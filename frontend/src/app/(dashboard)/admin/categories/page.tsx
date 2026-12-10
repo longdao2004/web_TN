@@ -12,6 +12,7 @@ import {
   Layers,
 } from "lucide-react";
 import { categoryService } from "@/services/category.service";
+import { toast } from "sonner";
 
 export default function AdminCategoriesPage() {
   const [categories, setCategories] = useState<any[]>([]);
@@ -32,7 +33,7 @@ export default function AdminCategoriesPage() {
       setCategories(data);
     } catch (error: any) {
       console.error("Lỗi tải danh mục:", error);
-      alert("Lỗi tải danh mục: " + error.message);
+      toast.error("Lỗi tải danh mục: " + error.message);
     } finally {
       setIsLoading(false);
     }
@@ -70,7 +71,7 @@ export default function AdminCategoriesPage() {
   // 6. Xử lý lưu (Thêm mới hoặc Cập nhật)
   const handleSubmit = async () => {
     if (!formData.name.trim()) {
-      return alert("Vui lòng nhập tên danh mục!");
+      return toast.error("Vui lòng nhập tên danh mục!");
     }
 
     try {
@@ -78,18 +79,18 @@ export default function AdminCategoriesPage() {
       if (editingCategory) {
         // Cập nhật
         await categoryService.updateCategory(editingCategory.id, formData);
-        alert("Cập nhật danh mục thành công!");
+        toast.success("Cập nhật danh mục thành công!");
       } else {
         // Thêm mới
         await categoryService.createCategory(formData);
-        alert("Thêm danh mục mới thành công!");
+        toast.success("Thêm danh mục mới thành công!");
       }
       setIsModalOpen(false);
       setEditingCategory(null);
       setFormData({ name: "", description: "" });
       fetchCategories();
     } catch (error: any) {
-      alert("Lỗi: " + error.message);
+      toast.error("Lỗi: " + error.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -107,10 +108,10 @@ export default function AdminCategoriesPage() {
 
     try {
       await categoryService.deleteCategory(cat.id);
-      alert("Xóa danh mục thành công!");
+      toast.success("Xóa danh mục thành công!");
       fetchCategories();
     } catch (error: any) {
-      alert("Lỗi xóa danh mục: " + error.message);
+      toast.error("Lỗi xóa danh mục: " + error.message);
     }
   };
 

@@ -47,7 +47,7 @@ const ResetPasswordFormContent = () => {
 
     if (!token) {
       toast.error('Lỗi', {
-        description: 'Token không hợp lệ hoặc không được cung cấp.'
+        description: 'Đường dẫn khôi phục mật khẩu không hợp lệ hoặc không được cung cấp.'
       });
       isValid = false;
     }

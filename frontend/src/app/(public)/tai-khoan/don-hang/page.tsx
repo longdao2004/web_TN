@@ -2,11 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Package, Clock, CheckCircle2, XCircle, Truck, Eye } from "lucide-react";
+import { Package, Clock, CheckCircle2, XCircle, Truck, Eye, Layers } from "lucide-react";
 import { orderService } from "@/services/order.service";
 import { toast } from "sonner";
 import Image from "next/image";
-import { formatOrderCode } from "@/utils/order";
+import { formatOrderCode, formatBatchCode } from "@/utils/order";
 
 type OrderItem = {
   productId: string;
@@ -15,6 +15,11 @@ type OrderItem = {
   product: {
     name: string;
     imageUrl: string;
+  };
+  batch?: {
+    id: string;
+    harvestDate?: string;
+    expiryDate?: string;
   };
 };
 
@@ -144,6 +149,24 @@ export default function OrderHistoryPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-medium text-gray-900 line-clamp-2">{item.product?.name || "Sản phẩm"}</h3>
+                    {item.batch && (
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gray-500">
+                        <span className="inline-flex items-center gap-1 font-mono font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded">
+                          <Layers className="w-3 h-3" />
+                          {formatBatchCode(item.product?.name, item.batch.harvestDate, item.batch.id)}
+                        </span>
+                        {item.batch.harvestDate && (
+                          <span>
+                            Thu hoạch: {new Date(item.batch.harvestDate).toLocaleDateString("vi-VN")}
+                          </span>
+                        )}
+                        {item.batch.expiryDate && (
+                          <span>
+                            • HSD: {new Date(item.batch.expiryDate).toLocaleDateString("vi-VN")}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <p className="text-sm text-gray-500 mt-1">x{item.quantity}</p>
                   </div>
                   <div className="text-right shrink-0">

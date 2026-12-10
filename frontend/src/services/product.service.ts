@@ -59,13 +59,25 @@ export const productService = {
         discountPercent = Math.round(((rawOriginalPrice - actualPrice) / rawOriginalPrice) * 100);
       }
 
-      // 🟢 KIỂM TRA LÔ MỚI VỀ:
+      // 🟢 KIỂM TRA SẢN PHẨM MỚI & LÔ MỚI VỀ (trong vòng 7 ngày gần nhất):
+      const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+      const newestBatch = sorted[0];
+      const productCreatedTime = new Date(item.createdAt || 0).getTime();
+      const latestBatchTime = new Date(
+        newestBatch?.createdAt || newestBatch?.harvestDate || 0
+      ).getTime();
+
+      const isProductNew =
+        productCreatedTime > 0 && Date.now() - productCreatedTime <= SEVEN_DAYS_MS;
+
       // 1. Lô mới nhất phải còn hạn sử dụng
-      const isLatestActive = latest && new Date(latest.expiryDate).getTime() > Date.now();
-      // 2. Lô được thu hoạch/nhập kho trong vòng 7 ngày gần nhất (hoặc là đợt hàng thứ 2 trở lên gối đầu)
-      const batchTime = new Date(latest?.createdAt || latest?.harvestDate || 0).getTime();
-      const isWithin7Days = Date.now() - batchTime < 7 * 24 * 60 * 60 * 1000;
-      const isNewBatch = Boolean(isLatestActive && (isWithin7Days || (item.batches?.length > 1)));
+      const isLatestActive =
+        newestBatch && new Date(newestBatch.expiryDate).getTime() > Date.now();
+      // 2. Lô được thu hoạch/nhập kho trong vòng 7 ngày gần nhất
+      const isWithin7Days =
+        latestBatchTime > 0 && Date.now() - latestBatchTime <= SEVEN_DAYS_MS;
+      const isNewBatch = Boolean(isLatestActive && isWithin7Days);
+      const newestActivityAt = Math.max(productCreatedTime, latestBatchTime);
 
       return {
         id: item.id,
@@ -97,7 +109,9 @@ export const productService = {
         soldCount: item.soldCount || 0, // 🟢 Số lượng đã bán
         isOrganic: true,
         isFeatured: false,
-        isNew: true,
+        isNew: isProductNew,
+        createdAt: item.createdAt,
+        newestActivityAt,
         unit: item.unit || 'kg',
         logisticsTier: item.logisticsTier || 'DRY_STABLE',
       };
@@ -162,11 +176,15 @@ export const productService = {
       detailDiscountPercent = Math.round(((rawBatchOriginalPrice - detailActualPrice) / rawBatchOriginalPrice) * 100);
     }
 
-    // 🟢 KIỂM TRA LÔ MỚI VỀ CHO TRANG CHI TIẾT
+    // 🟢 KIỂM TRA LÔ MỚI VỀ & SẢN PHẨM MỚI CHO TRANG CHI TIẾT
+    const SEVEN_DAYS_MS_DETAIL = 7 * 24 * 60 * 60 * 1000;
+    const productCreatedDetail = new Date(item.createdAt || 0).getTime();
+    const isProductNewDetail =
+      productCreatedDetail > 0 && Date.now() - productCreatedDetail <= SEVEN_DAYS_MS_DETAIL;
     const isLatestActiveDetail = latestBatch && new Date(latestBatch.expiryDate).getTime() > Date.now();
     const batchTimeDetail = new Date(latestBatch?.createdAt || latestBatch?.harvestDate || 0).getTime();
-    const isWithin7DaysDetail = Date.now() - batchTimeDetail < 7 * 24 * 60 * 60 * 1000;
-    const isNewBatchDetail = Boolean(isLatestActiveDetail && (isWithin7DaysDetail || (item.batches?.length > 1)));
+    const isWithin7DaysDetail = batchTimeDetail > 0 && Date.now() - batchTimeDetail <= SEVEN_DAYS_MS_DETAIL;
+    const isNewBatchDetail = Boolean(isLatestActiveDetail && isWithin7DaysDetail);
 
     return {
       id: item.id,
@@ -195,7 +213,7 @@ export const productService = {
       stock: item.batches?.reduce((acc: number, b: any) => acc + (b.quantity || 0), 0) || 0,
       isOrganic: true,
       isFeatured: false,
-      isNew: true,
+      isNew: isProductNewDetail,
       unit: item.unit || 'kg',
       logisticsTier: item.logisticsTier || 'DRY_STABLE',
       description: item.description || '',
@@ -219,7 +237,7 @@ export const productService = {
         id: cert.id,
         name: cert.name,
         image: cert.imageUrl,
-        issuedBy: 'Bộ Nông Nghiệp',
+        issuedBy: cert.issuer || 'Bộ Nông nghiệp & PTNT',
       })) || [],
       // 🟢 BƯỚC 3: Hiển thị đúng Ngày thu hoạch, Hạn dùng & Thông tin của Lô hàng mới nhất
       batch: {

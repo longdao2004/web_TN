@@ -12,7 +12,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { orderService } from "@/services/order.service";
-import { formatOrderCode } from "@/utils/order";
+import { formatOrderCode, formatBatchCode } from "@/utils/order";
+import { toast } from "sonner";
 
 export default function SellerOrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
@@ -42,11 +43,11 @@ export default function SellerOrdersPage() {
     try {
       setIsUpdating(true);
       await orderService.updateOrderStatus(orderId, newStatus);
-      alert("Cập nhật trạng thái thành công!");
+      toast.success("Cập nhật trạng thái thành công!");
       setSelectedOrder(null); // Đóng popup
       fetchOrders(); // Tải lại danh sách đơn hàng cho mới
     } catch (error: any) {
-      alert("Lỗi: " + error.message);
+      toast.error("Lỗi: " + error.message);
     } finally {
       setIsUpdating(false);
     }
@@ -146,7 +147,7 @@ export default function SellerOrdersPage() {
                         {new Date(order.createdAt).toLocaleString("vi-VN")}
                       </td>
                       <td className="p-4 text-gray-800 font-medium">
-                        {order.user?.fullName || "Khách Ẩn danh"}
+                        {order.receiverName || order.user?.fullName || "Khách Ẩn danh"}
                       </td>
 
                       {/* 🟢 ĐÃ CẬP NHẬT: Hiển thị Tổng tiền khách thanh toán (180k) kèm ghi chú tiền ship */}
@@ -217,7 +218,7 @@ export default function SellerOrdersPage() {
                 </h3>
                 <p className="text-sm text-gray-700 flex items-center gap-2">
                   <User className="w-4 h-4 text-gray-400" />{" "}
-                  {selectedOrder.user?.fullName}
+                  {selectedOrder.receiverName || selectedOrder.user?.fullName}
                 </p>
                 <p className="text-sm text-gray-700 flex items-center gap-2">
                   <Phone className="w-4 h-4 text-gray-400" />{" "}
@@ -279,7 +280,24 @@ export default function SellerOrdersPage() {
                         <p className="font-medium text-gray-800">
                           {item.product?.name || "Sản phẩm"}
                         </p>
-                        <p className="text-sm text-gray-500">
+                        {item.batch && (
+                          <p className="text-xs text-gray-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span className="font-mono font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded">
+                              {formatBatchCode(item.product?.name, item.batch.harvestDate, item.batch.id)}
+                            </span>
+                            {item.batch.harvestDate && (
+                              <span>
+                                Thu hoạch: {new Date(item.batch.harvestDate).toLocaleDateString("vi-VN")}
+                              </span>
+                            )}
+                            {item.batch.expiryDate && (
+                              <span>
+                                • HSD: {new Date(item.batch.expiryDate).toLocaleDateString("vi-VN")}
+                              </span>
+                            )}
+                          </p>
+                        )}
+                        <p className="text-sm text-gray-500 mt-0.5">
                           Số lượng: {item.quantity}
                         </p>
                       </div>

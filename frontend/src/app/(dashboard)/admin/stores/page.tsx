@@ -78,7 +78,7 @@ export default function AdminStoresPage() {
       setApprovingId(store.id);
       await userService.updateUserRole(store.owner.id, "SELLER" as any);
       toast.success(
-        `Đã phê duyệt thành công gian hàng "${store.name}"! Chủ shop đã được nâng lên SELLER.`
+        `Đã phê duyệt thành công gian hàng "${store.name}"! Chủ cửa hàng đã được cấp quyền Người bán.`
       );
       if (selectedStore?.id === store.id) {
         setSelectedStore((prev: any) =>

@@ -116,10 +116,17 @@ export const OrderSuccessClient = () => {
                   data.store?.name ||
                   product.store?.name ||
                   "Cửa hàng Nông sản",
+                batch: item.batch
+                  ? {
+                      id: item.batch.id,
+                      harvestDate: item.batch.harvestDate,
+                      expiryDate: item.batch.expiryDate,
+                    }
+                  : undefined,
               };
             }),
             deliveryInfo: {
-              name: data.user?.fullName || "Khách hàng",
+              name: data.receiverName || data.user?.fullName || "Khách hàng",
               phone: data.phone || data.user?.phone || "Không có",
               address: data.shippingAddress || "Không có",
             },

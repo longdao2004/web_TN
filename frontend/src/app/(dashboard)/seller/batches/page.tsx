@@ -5,6 +5,7 @@ import { storeService } from "@/services/store.service";
 import { productService } from "@/services/product.service";
 import { batchService } from "@/services/batch.service";
 import { formatBatchCode } from "@/utils/order";
+import { toast } from "sonner";
 
 export default function SellerBatchesPage() {
   const [isLoading, setIsLoading] = useState(true);
@@ -97,7 +98,7 @@ export default function SellerBatchesPage() {
       !formData.quantity ||
       !formData.price
     ) {
-      return alert("Vui lòng điền đủ các thông tin!");
+      return toast.error("Vui lòng điền đủ các thông tin!");
     }
 
     try {
@@ -109,7 +110,7 @@ export default function SellerBatchesPage() {
         quantity: Number(formData.quantity),
         price: Number(formData.price),
       });
-      alert("Nhập lô hàng thành công!");
+      toast.success("Nhập lô hàng thành công!");
       setIsModalOpen(false);
       setFormData((prev) => ({
         ...prev,
@@ -120,7 +121,7 @@ export default function SellerBatchesPage() {
       }));
       fetchData();
     } catch (error: any) {
-      alert("Lỗi: " + error.message);
+      toast.error("Lỗi: " + error.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -156,7 +157,7 @@ export default function SellerBatchesPage() {
       !editFormData.quantity ||
       !editFormData.price
     ) {
-      return alert("Vui lòng điền đủ các thông tin!");
+      return toast.error("Vui lòng điền đủ các thông tin!");
     }
 
     try {
@@ -179,12 +180,12 @@ export default function SellerBatchesPage() {
         price: newPrice,
         originalPrice: sendOriginalPrice,
       });
-      alert("Cập nhật lô hàng thành công!");
+      toast.success("Cập nhật lô hàng thành công!");
       setIsEditModalOpen(false);
       setEditingBatch(null);
       fetchData();
     } catch (error: any) {
-      alert("Lỗi: " + error.message);
+      toast.error("Lỗi: " + error.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -202,10 +203,12 @@ export default function SellerBatchesPage() {
 
     try {
       await batchService.deleteBatch(batchId);
-      alert("Xóa lô hàng thành công!");
+      toast.success("Xóa lô hàng thành công!");
       fetchData();
     } catch (error: any) {
-      alert("Lỗi xóa: " + (error.message || "Không thể xóa lô hàng này"));
+      toast.warning(error.message || "Không thể xóa lô hàng này", {
+        duration: 6000,
+      });
     }
   };
 
@@ -520,6 +523,7 @@ export default function SellerBatchesPage() {
                   </label>
                   <input
                     type="number"
+                    min={0}
                     name="quantity"
                     value={editFormData.quantity}
                     onChange={handleEditChange}

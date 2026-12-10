@@ -28,6 +28,8 @@ export const cartService = {
         category: 'Nông sản',
         image: item.imageUrl || '/images/products/cachuabi.avif',
         price: item.pricePerUnit,
+        unit: item.unit || 'kg',
+        specification: item.specification || undefined,
         quantity: item.quantity,
         maxQuantity: item.availableStock ?? 99,
         isExpired: item.isExpired ?? false,

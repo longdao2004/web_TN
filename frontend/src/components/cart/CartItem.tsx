@@ -154,13 +154,18 @@ export const CartItem = ({
                 {formatCurrency(item.originalPrice)}
               </span>
             )}
-            <span
-              className={`font-bold ${
-                isExpired ? "text-gray-400" : "text-[var(--color-primary)]"
-              }`}
-            >
-              {formatCurrency(item.price)}
-            </span>
+            <div className="flex items-baseline gap-1 flex-wrap">
+              <span
+                className={`font-bold ${
+                  isExpired ? "text-gray-400" : "text-[var(--color-primary)]"
+                }`}
+              >
+                {formatCurrency(item.price)}
+              </span>
+              <span className="text-xs text-gray-500 font-medium">
+                / {item.unit || "kg"}
+              </span>
+            </div>
           </div>
 
           <div className="flex items-center gap-4 sm:gap-8">

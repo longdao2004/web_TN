@@ -7,7 +7,6 @@ import {
   Clock,
   Tag,
   ArrowRight,
-  AlertTriangle,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -15,8 +14,8 @@ import { PageContainer, Section } from "@/components/layout/core";
 import { ProductCard } from "./components/ProductCard";
 import { productService } from "@/services/product.service";
 
-// 1. Định nghĩa các Tab hiển thị
-type TabType = "all" | "newest" | "bestseller" | "sale" | "expired";
+// 1. Định nghĩa các Tab hiển thị (đã bỏ tab sản phẩm hết hạn phía người dùng)
+type TabType = "all" | "newest" | "bestseller" | "sale";
 
 export const ProductTabsSection = () => {
   const [products, setProducts] = useState<any[]>([]);
@@ -36,29 +35,33 @@ export const ProductTabsSection = () => {
       .finally(() => setIsLoading(false));
   }, []);
 
-  // 4. Lấy TOÀN BỘ sản phẩm của Tab (không dùng slice cố định 8 sản phẩm nữa)
+  // 4. Chỉ lấy các sản phẩm CÓ LÔ HÀNG & CÒN HẠN SỬ DỤNG để trưng bày cho người mua
   const allTabProducts = useMemo(() => {
-    const activeProducts = products.filter((p) => !p.isExpired);
-    const expiredProducts = products.filter((p) => p.isExpired);
+    const activeProducts = products.filter(
+      (p) => !p.isExpired && (p.batches?.length ?? 0) > 0
+    );
 
     switch (activeTab) {
       case "newest":
-        return activeProducts;
+        // Chỉ hiển thị sản phẩm mới tạo (7 ngày) hoặc sản phẩm có lô hàng mới về, sắp xếp mới nhất lên đầu
+        return activeProducts
+          .filter((p) => p.isNew || p.isNewBatch)
+          .sort((a, b) => (b.newestActivityAt || 0) - (a.newestActivityAt || 0));
 
       case "bestseller":
-        return [...activeProducts].sort(
-          (a, b) =>
-            (b.soldCount || 0) - (a.soldCount || 0) ||
-            (b.rating || 0) - (a.rating || 0)
-        );
+        // Chỉ hiển thị sản phẩm thực sự đã được mua (soldCount > 0), sắp xếp theo số lượng đã bán cao nhất
+        return activeProducts
+          .filter((p) => (p.soldCount || 0) > 0)
+          .sort(
+            (a, b) =>
+              (b.soldCount || 0) - (a.soldCount || 0) ||
+              (b.rating || 0) - (a.rating || 0)
+          );
 
       case "sale":
         return activeProducts.filter(
           (p) => p.originalPrice && p.originalPrice > p.price
         );
-
-      case "expired":
-        return expiredProducts;
 
       case "all":
       default:
@@ -74,13 +77,12 @@ export const ProductTabsSection = () => {
     return allTabProducts.slice(startIndex, startIndex + ITEMS_PER_PAGE);
   }, [allTabProducts, currentPage]);
 
-  // 6. Danh sách các Tab trên thanh điều hướng
+  // 6. Danh sách 4 Tab trên thanh điều hướng
   const tabs = [
     { id: "all", label: "Tất cả nông sản", icon: Sparkles },
     { id: "newest", label: "Mới lên kệ", icon: Clock },
     { id: "bestseller", label: "Bán chạy nhất", icon: Flame },
     { id: "sale", label: "Đang ưu đãi", icon: Tag },
-    { id: "expired", label: "Đã hết hạn", icon: AlertTriangle },
   ];
 
   return (
@@ -114,7 +116,6 @@ export const ProductTabsSection = () => {
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
-            const isExpiredTab = tab.id === "expired";
 
             return (
               <button
@@ -125,21 +126,13 @@ export const ProductTabsSection = () => {
                 }}
                 className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold transition-all shrink-0 cursor-pointer ${
                   isActive
-                    ? isExpiredTab
-                      ? "bg-red-600 text-white shadow-md shadow-red-600/20 scale-105"
-                      : "bg-emerald-600 text-white shadow-md shadow-emerald-600/20 scale-105"
-                    : isExpiredTab
-                      ? "bg-red-50 text-red-600 hover:bg-red-100/80"
-                      : "bg-gray-100 text-gray-600 hover:bg-gray-200/80 hover:text-gray-900"
+                    ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20 scale-105"
+                    : "bg-gray-100 text-gray-600 hover:bg-gray-200/80 hover:text-gray-900"
                 }`}
               >
                 <Icon
                   className={`w-4 h-4 ${
-                    isActive
-                      ? "text-white"
-                      : isExpiredTab
-                        ? "text-red-500"
-                        : "text-gray-500"
+                    isActive ? "text-white" : "text-gray-500"
                   }`}
                 />
                 {tab.label}
@@ -153,9 +146,7 @@ export const ProductTabsSection = () => {
           <div className="py-20 text-center text-gray-400">Đang tải nông sản...</div>
         ) : allTabProducts.length === 0 ? (
           <div className="py-16 text-center text-gray-400 bg-gray-50 rounded-2xl border border-gray-100">
-            {activeTab === "expired"
-              ? "Tuyệt vời! Hiện không có sản phẩm nào bị quá hạn sử dụng."
-              : "Chưa có sản phẩm nào trong mục này."}
+            Chưa có sản phẩm nào trong mục này.
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:gap-6 animate-in fade-in duration-300">

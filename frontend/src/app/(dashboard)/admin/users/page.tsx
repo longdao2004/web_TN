@@ -18,6 +18,7 @@ import {
 import { userService } from "@/services/user.service";
 import { useAuthStore } from "@/store/auth.store";
 import { Role } from "@/types/user";
+import { toast } from "sonner";
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<any[]>([]);
@@ -42,7 +43,7 @@ export default function AdminUsersPage() {
       setUsers(data);
     } catch (error: any) {
       console.error("Lỗi tải người dùng:", error);
-      alert("Lỗi tải danh sách: " + (error.message || "Không có quyền truy cập"));
+      toast.error("Lỗi tải danh sách: " + (error.message || "Không có quyền truy cập"));
     } finally {
       setIsLoading(false);
     }
@@ -73,11 +74,11 @@ export default function AdminUsersPage() {
   // 4. Mở Modal phân quyền
   const handleOpenRoleModal = (user: any) => {
     if (user.id === currentUser?.id) {
-      alert("Bạn không thể tự thay đổi vai trò của chính mình!");
+      toast.warning("Bạn không thể tự thay đổi vai trò của chính mình!");
       return;
     }
     if (user.role === "ADMIN") {
-      alert("Tài khoản Quản trị viên được quản lý bảo mật nội bộ, không thể chỉnh sửa vai trò tại đây!");
+      toast.warning("Tài khoản Quản trị viên được quản lý bảo mật nội bộ, không thể chỉnh sửa vai trò tại đây!");
       return;
     }
     setEditingUser(user);
@@ -89,18 +90,24 @@ export default function AdminUsersPage() {
   const handleSaveRole = async () => {
     if (!editingUser) return;
     if (editingUser.id === currentUser?.id && newRole !== "ADMIN") {
-      alert("Bạn không thể tự hạ quyền Quản trị viên của chính mình!");
+      toast.warning("Bạn không thể tự hạ quyền Quản trị viên của chính mình!");
       return;
     }
     try {
       setIsSubmitting(true);
       await userService.updateUserRole(editingUser.id, newRole);
-      alert(`Đã cập nhật vai trò của "${editingUser.fullName}" thành ${newRole}!`);
+      const roleLabel =
+        newRole === "SELLER"
+          ? "Người bán"
+          : newRole === "ADMIN"
+            ? "Quản trị viên"
+            : "Người mua";
+      toast.success(`Đã cập nhật vai trò của "${editingUser.fullName}" thành ${roleLabel}!`);
       setIsRoleModalOpen(false);
       setEditingUser(null);
       fetchUsers(); // Tải lại bảng
     } catch (error: any) {
-      alert("Lỗi cập nhật: " + error.message);
+      toast.error("Lỗi cập nhật: " + error.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -109,7 +116,7 @@ export default function AdminUsersPage() {
   // 6. Khóa / Xóa tài khoản người dùng
   const handleDeleteUser = async (user: any) => {
     if (user.id === currentUser?.id) {
-      alert("Bạn không thể tự khóa tài khoản Quản trị viên của chính mình!");
+      toast.warning("Bạn không thể tự khóa tài khoản Quản trị viên của chính mình!");
       return;
     }
 
@@ -123,10 +130,10 @@ export default function AdminUsersPage() {
 
     try {
       await userService.deleteUser(user.id);
-      alert("Đã khóa tài khoản thành công!");
+      toast.success("Đã khóa tài khoản thành công!");
       fetchUsers();
     } catch (error: any) {
-      alert("Lỗi khóa tài khoản: " + error.message);
+      toast.error("Lỗi khóa tài khoản: " + error.message);
     }
   };
 

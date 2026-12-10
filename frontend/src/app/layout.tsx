@@ -25,10 +25,10 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col font-sans">
         {children}
-        <Toaster 
-          position="bottom-right"
+        <Toaster
+          position="top-center"
           toastOptions={{
-            className: "bg-white/80 backdrop-blur-xl border border-gray-100 shadow-2xl rounded-2xl text-gray-900 font-sans"
+            className: "bg-white border border-gray-200 shadow-lg rounded-xl text-gray-900 font-sans",
           }}
         />
       </body>

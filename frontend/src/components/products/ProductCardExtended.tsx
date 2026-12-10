@@ -171,16 +171,19 @@ export const ProductCardExtended = ({
           </h3>
         </Link>
 
-        {/* Rating */}
-        <div className="mt-2 flex items-center gap-1.5">
-          <div className="flex items-center">
+        {/* Rating & Số lượng đã bán */}
+        <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1">
             <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+            <span className="text-xs font-bold text-gray-700">
+              {Number(product.rating || 5).toFixed(1)}
+            </span>
+            <span className="text-xs text-gray-400">
+              ({product.reviewCount !== undefined ? product.reviewCount : (product as any).reviews || 0})
+            </span>
           </div>
-          <span className="text-xs font-bold text-gray-700">
-            {Number(product.rating || 5).toFixed(1)}
-          </span>
-          <span className="text-xs text-gray-400">
-            ({product.reviewCount !== undefined ? product.reviewCount : (product as any).reviews || 0} đánh giá)
+          <span className="text-xs font-medium text-gray-500">
+            Đã bán {product.soldCount || 0}
           </span>
         </div>
 

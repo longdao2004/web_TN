@@ -19,7 +19,7 @@ import { formatOrderCode } from "@/utils/order";
 // Hàm phân loại nội dung thông báo theo vai trò và trạng thái đơn
 const getNotificationInfo = (order: any, isAdmin: boolean) => {
   const orderCode = formatOrderCode(order.id, order.createdAt);
-  const customerName = order.user?.fullName || "Khách hàng";
+  const customerName = order.receiverName || order.user?.fullName || "Khách hàng";
   const storeName = order.items?.[0]?.product?.store?.name || order.store?.name || "Gian hàng";
   const orderAgeMs = Date.now() - new Date(order.createdAt).getTime();
   const isPendingDelayed = order.status === "PENDING" && orderAgeMs > 24 * 60 * 60 * 1000;

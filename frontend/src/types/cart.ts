@@ -7,6 +7,8 @@ export interface CartItem {
   image: string;
   price: number;
   originalPrice?: number;
+  unit?: string;
+  specification?: string;
   quantity: number;
   maxQuantity: number;
   isExpired?: boolean;

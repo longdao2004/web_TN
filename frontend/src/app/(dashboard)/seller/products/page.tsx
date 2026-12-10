@@ -5,6 +5,7 @@ import { Plus, Edit, Trash2 } from "lucide-react";
 import { storeService } from "@/services/store.service";
 import { productService } from "@/services/product.service";
 import { formatProductCode } from "@/utils/order";
+import { toast } from "sonner";
 
 export default function SellerProductsPage() {
   const [products, setProducts] = useState<any[]>([]);
@@ -19,10 +20,10 @@ export default function SellerProductsPage() {
     ) {
       try {
         await productService.deleteProduct(id);
-        alert("Đã xóa sản phẩm thành công!");
+        toast.success("Đã xóa sản phẩm thành công!");
         setProducts(products.filter((p) => p.id !== id));
       } catch (error) {
-        alert("Xóa thất bại!");
+        toast.error("Xóa thất bại!");
       }
     }
   };

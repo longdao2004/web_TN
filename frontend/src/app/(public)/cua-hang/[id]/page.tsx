@@ -65,7 +65,12 @@ export default async function StoreDetailPage({
     const storeProducts = await productService.getProducts({
       storeId: resolvedParams.id,
     });
-    products = storeProducts.items || storeProducts;
+    const rawStoreProducts = storeProducts.items || storeProducts;
+    products = Array.isArray(rawStoreProducts)
+      ? rawStoreProducts.filter(
+          (p: any) => !p.isExpired && (p.batches?.length ?? 0) > 0
+        )
+      : [];
 
     // Lấy thử vài cửa hàng khác làm related
     const allStores = await storeService.getStores();

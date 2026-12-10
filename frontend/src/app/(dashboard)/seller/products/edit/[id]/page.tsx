@@ -6,6 +6,7 @@ import { ArrowLeft, UploadCloud, Save, Layers } from "lucide-react";
 import { storeService } from "@/services/store.service";
 import { categoryService } from "@/services/category.service";
 import { productService } from "@/services/product.service";
+import { toast } from "sonner";
 
 export default function EditProductPage() {
   const router = useRouter();
@@ -93,7 +94,7 @@ export default function EditProductPage() {
 
   const handleSave = async () => {
     if (!formData.name.trim() || !formData.price || !formData.categoryId) {
-      alert("Vui lòng điền đầy đủ các trường bắt buộc (*)");
+      toast.error("Vui lòng điền đầy đủ các trường bắt buộc (*)");
       return;
     }
 
@@ -115,10 +116,10 @@ export default function EditProductPage() {
       }
 
       await productService.updateProduct(id, apiData);
-      alert("Cập nhật sản phẩm thành công!");
+      toast.success("Cập nhật sản phẩm thành công!");
       router.push("/seller/products");
     } catch (error) {
-      alert("Cập nhật thất bại. Vui lòng thử lại.");
+      toast.error("Cập nhật thất bại. Vui lòng thử lại.");
     } finally {
       setIsSaving(false);
     }

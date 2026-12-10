@@ -3,7 +3,6 @@ import {
   HeroSection,
   CategoriesSection,
   ProductTabsSection, 
-  PromoBannerSection,
   StoresSection,
   BuyingProcessSection,
   BenefitsSection,
@@ -16,13 +15,13 @@ export default function HomePage() {
   return (
     <>
       <HeroSection />
-      <BenefitsSection />
       <CategoriesSection />
       
-      {/* KHỐI SẢN PHẨM TABS THÔNG MINH (THAY THẾ 2 KHỐI CŨ) */}
+      {/* KHỐI SẢN PHẨM TABS THÔNG MINH */}
       <ProductTabsSection />
 
-      <PromoBannerSection />
+      {/* KHỐI CAM KẾT DỊCH VỤ (THAY THẾ BANNER SALE) */}
+      <BenefitsSection />
       <StoresSection />
       <BuyingProcessSection />
       <ReviewsSection />

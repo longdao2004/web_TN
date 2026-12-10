@@ -40,18 +40,12 @@ function ProductListContent() {
         };
         const data = await productService.getProducts(filters);
 
-        // 🟢 [GỢI Ý 1 - SORT SINKING]: TỰ ĐỘNG ĐẨY SẢN PHẨM HẾT HẠN XUỐNG CUỐI
-        // - a.isExpired = false (còn hạn) -> ưu tiên lên đầu (-1)
-        // - b.isExpired = true (hết hạn) -> đẩy về sau (1)
-        // - Nếu cùng trạng thái hạn -> giữ nguyên thứ tự sắp xếp theo giá / đánh giá từ backend
-        const sortedData = [...data].sort((a: any, b: any) => {
-          if (a.isExpired !== b.isExpired) {
-            return a.isExpired ? 1 : -1;
-          }
-          return 0;
-        });
+        // Chỉ hiển thị các sản phẩm có lô hàng & còn hạn sử dụng phía người dùng
+        const activeProducts = data.filter(
+          (p: any) => !p.isExpired && (p.batches?.length ?? 0) > 0
+        );
 
-        setProducts(sortedData);
+        setProducts(activeProducts);
         // Mỗi khi người dùng bấm lọc hoặc tìm kiếm thì tự động đưa về trang 1
         setCurrentPage(1);
       } catch (err: any) {

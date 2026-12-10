@@ -78,14 +78,11 @@ export const CartSummary = ({
         )}
 
         <div className="border-t border-dashed border-gray-200 pt-4 mt-4">
-          <div className="flex justify-between items-end">
+          <div className="flex justify-between items-center">
             <span className="font-bold text-gray-900">Tổng cộng</span>
             <div className="text-right">
               <span className="block text-2xl font-black text-[var(--color-primary)]">
                 {formatCurrency(data.total)}
-              </span>
-              <span className="text-[10px] text-gray-500">
-                (Đã bao gồm VAT nếu có)
               </span>
             </div>
           </div>

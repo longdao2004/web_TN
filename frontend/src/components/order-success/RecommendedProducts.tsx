@@ -14,7 +14,9 @@ export const RecommendedProducts = () => {
       try {
         const res = await productService.getProducts({});
         const validProducts = Array.isArray(res)
-          ? res.filter((p: any) => !p.isExpired).slice(0, 4)
+          ? res
+              .filter((p: any) => !p.isExpired && (p.batches?.length ?? 0) > 0)
+              .slice(0, 4)
           : [];
         setProducts(validProducts);
       } catch (error) {

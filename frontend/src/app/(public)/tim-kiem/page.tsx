@@ -64,7 +64,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       productService.getProducts({ search: q, sortBy, order }).catch(() => []),
       storeService.getStores({ search: q }).catch(() => [])
     ]);
-    allProducts = productsData.items || productsData;
+    const rawProducts = productsData.items || productsData;
+    allProducts = Array.isArray(rawProducts)
+      ? rawProducts.filter((p: any) => !p.isExpired && (p.batches?.length ?? 0) > 0)
+      : [];
     stores = storesData || [];
   } catch (error) {
     console.error('Lỗi khi tìm kiếm:', error);
