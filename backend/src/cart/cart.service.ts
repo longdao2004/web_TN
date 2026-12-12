@@ -28,6 +28,13 @@ export class CartService {
         'Sản phẩm nông sản này không tồn tại hoặc gian hàng đã ngừng kinh doanh!',
       );
     }
+
+    // Chặn chủ cửa hàng tự mua sản phẩm của chính gian hàng mình (chống tạo đơn & đánh giá ảo)
+    if (product.store.ownerId === userId) {
+      throw new BadRequestException(
+        'Bạn không thể tự mua sản phẩm từ chính cửa hàng của mình!',
+      );
+    }
     // 2. Lấy lô hàng mới nhất để kiểm tra hạn sử dụng và tồn kho
     const latestBatch = product.batches[0];
     if (!latestBatch) {
@@ -161,14 +168,34 @@ export class CartService {
       where: { id: cartItemId, cartId: cart.id },
       include: {
         product: {
-          include: { batches: { orderBy: { createdAt: 'desc' } } },
+          include: {
+            store: true,
+            batches: { orderBy: { createdAt: 'desc' } },
+          },
         },
       },
     });
     if (!item) throw new NotFoundException('Món hàng không có trong giỏ');
 
+    // Kiểm tra lại trạng thái sản phẩm & gian hàng trước khi cập nhật số lượng
+    if (
+      !item.product ||
+      item.product.deletedAt !== null ||
+      !item.product.isActive ||
+      item.product.store.deletedAt !== null
+    ) {
+      throw new BadRequestException(
+        'Sản phẩm này hiện không còn khả dụng hoặc gian hàng đã ngừng kinh doanh!',
+      );
+    }
+
     const latestBatch = item.product.batches[0];
-    if (latestBatch && latestBatch.quantity < quantity) {
+    if (!latestBatch || new Date(latestBatch.expiryDate).getTime() <= Date.now()) {
+      throw new BadRequestException(
+        'Sản phẩm này đã hết hạn sử dụng, không thể cập nhật số lượng!',
+      );
+    }
+    if (latestBatch.quantity < quantity) {
       throw new BadRequestException(
         `Số lượng vượt quá tồn kho hiện có (kho còn ${latestBatch.quantity})!`,
       );

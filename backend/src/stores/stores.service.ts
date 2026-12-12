@@ -8,12 +8,20 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateStoreDto } from './dto/create-store.dto';
 import { UpdateStoreDto } from './dto/update-store.dto';
 import { Role } from '../auth/role.enum';
+import { MailService } from '../mail/mail.service';
+import {
+  buildStoreAddress,
+  formatStoreWithRegion,
+  parseStoreAddress,
+} from '../shipping/store-region.helper';
+import { evaluateStoreTrust } from './store-trust.helper';
 
 @Injectable()
 export class StoresService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cloudinary: CloudinaryService,
+    private readonly mailService: MailService,
   ) {}
 
       async create(userId: string, createStoreDto: CreateStoreDto) {
@@ -21,6 +29,14 @@ export class StoresService {
     const existingStore = await this.prisma.store.findUnique({
       where: { ownerId: userId },
     });
+
+    // Bóc tách mã khu vực GHN (nếu có) ra khỏi DTO để lưu chung vào cột address
+    const { provinceId, districtId, wardCode, streetDetail, address, ...baseData } =
+      createStoreDto;
+    const storedAddress =
+      address !== undefined
+        ? buildStoreAddress(address, { provinceId, districtId, wardCode, streetDetail })
+        : undefined;
 
     if (existingStore) {
       // Nếu cửa hàng cũ ĐANG HOẠT ĐỘNG (chưa bị xóa) -> Chặn tạo trùng
@@ -33,23 +49,25 @@ export class StoresService {
       const restoredStore = await this.prisma.store.update({
         where: { id: existingStore.id },
         data: {
-          ...createStoreDto,
+          ...baseData,
+          ...(storedAddress !== undefined ? { address: storedAddress } : {}),
           deletedAt: null, // Mở khóa hoạt động lại
         },
       });
 
-      return restoredStore;
+      return formatStoreWithRegion(restoredStore);
     }
 
     // 2. Nếu người dùng chưa từng tạo cửa hàng bao giờ -> Tạo mới bình thường
     const store = await this.prisma.store.create({
       data: {
-        ...createStoreDto,
+        ...baseData,
+        ...(storedAddress !== undefined ? { address: storedAddress } : {}),
         ownerId: userId,
       },
     });
 
-    return store;
+    return formatStoreWithRegion(store);
   }
 
   async getMyStore(userId: string) {
@@ -59,6 +77,25 @@ export class StoresService {
         _count: {
           select: { products: { where: { deletedAt: null } } },
         },
+        products: {
+          where: { deletedAt: null },
+          select: {
+            isActive: true,
+            batches: {
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+              select: { expiryDate: true },
+            },
+            reviews: {
+              where: { deletedAt: null },
+              select: { rating: true },
+            },
+            certificates: true,
+          },
+        },
+        orders: {
+          select: { status: true, shippingAddress: true },
+        },
       },
     });
 
@@ -66,32 +103,89 @@ export class StoresService {
       throw new NotFoundException('Không tìm thấy cửa hàng của bạn');
     }
 
-    return store;
+    // Tự động tính trạng thái & tiến độ danh hiệu "Cửa hàng uy tín" cho chủ shop theo dõi
+    const trust = evaluateStoreTrust({
+      products: store.products,
+      orders: store.orders,
+    });
+    const { products, orders, ...rest } = store;
+
+    return formatStoreWithRegion({
+      ...rest,
+      rating: trust.rating,
+      reviewsCount: trust.reviewsCount,
+      isTrusted: trust.isTrusted,
+      trustMetrics: trust.trustMetrics,
+    });
   }
 
   async update(userId: string, updateStoreDto: UpdateStoreDto, files?: any) {
-    const store = await this.getMyStore(userId);
-    if (store.deletedAt) {
+    const rawStore = await this.prisma.store.findUnique({
+      where: { ownerId: userId },
+    });
+    if (!rawStore) {
+      throw new NotFoundException('Không tìm thấy cửa hàng của bạn');
+    }
+    if (rawStore.deletedAt) {
       throw new BadRequestException('Gian hàng của bạn hiện đang bị tạm khóa, không thể cập nhật thông tin');
     }
-    let logoUrl = store.logoUrl;
+
+    let logoUrl = rawStore.logoUrl;
     if (files?.logo?.[0]) {
       const uploadResult = await this.cloudinary.uploadImage(files.logo[0]);
       logoUrl = uploadResult.url;
     }
-    let coverUrl = (store as any).coverUrl;
+    let coverUrl = (rawStore as any).coverUrl;
     if (files?.cover?.[0]) {
       const uploadResult = await this.cloudinary.uploadImage(files.cover[0]);
       coverUrl = uploadResult.url;
     }
-    return this.prisma.store.update({
-      where: { id: store.id },
+
+    // Tách mã khu vực GHN ra khỏi DTO trước khi lưu vào bảng Store
+    const {
+      provinceId,
+      districtId,
+      wardCode,
+      streetDetail,
+      address,
+      ...restDto
+    } = updateStoreDto;
+
+    // Xử lý địa chỉ kèm mã vùng GHN (giữ nguyên mã vùng cũ nếu chủ shop chỉ sửa tên/logo)
+    const existingParsed = parseStoreAddress(rawStore.address);
+    let nextAddress: string | undefined = undefined;
+
+    if (provinceId && districtId && wardCode) {
+      const displayAddress = address ?? existingParsed.address ?? '';
+      nextAddress = buildStoreAddress(displayAddress, {
+        provinceId,
+        districtId,
+        wardCode,
+        streetDetail,
+      });
+    } else if (address !== undefined) {
+      const cleanIncoming = parseStoreAddress(address).address || '';
+      if (
+        existingParsed.shippingRegion &&
+        cleanIncoming.trim() === (existingParsed.address || '').trim()
+      ) {
+        nextAddress = rawStore.address ?? cleanIncoming;
+      } else {
+        nextAddress = cleanIncoming;
+      }
+    }
+
+    const updated = await this.prisma.store.update({
+      where: { id: rawStore.id },
       data: {
-        ...updateStoreDto,
+        ...restDto,
+        ...(nextAddress !== undefined ? { address: nextAddress } : {}),
         logoUrl,
         coverUrl,
       } as any,
     });
+
+    return formatStoreWithRegion(updated);
   }
 
   async findAll(filters?: {
@@ -123,7 +217,7 @@ export class StoresService {
       orderByClause = { createdAt: 'desc' };
     }
 
-    // 🟢 Tải danh sách cửa hàng kèm theo reviews của tất cả sản phẩm
+    // Tải danh sách cửa hàng kèm reviews, chứng nhận, lô mới nhất và đơn hàng để đánh giá uy tín tự động
     const stores = await this.prisma.store.findMany({
       where: whereClause,
       include: {
@@ -136,32 +230,52 @@ export class StoresService {
         products: {
           where: { deletedAt: null },
           select: {
+            isActive: true,
+            batches: {
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+              select: { expiryDate: true },
+            },
             reviews: {
               where: { deletedAt: null },
               select: { rating: true },
             },
+            certificates: true,
           },
+        },
+        orders: {
+          select: { status: true, shippingAddress: true },
         },
       },
       orderBy: orderByClause,
     });
 
-    // 🟢 Tính toán điểm trung bình sao và tổng lượt đánh giá của toàn bộ cửa hàng
-    return stores.map((store) => {
-      const allReviews = store.products?.flatMap((p) => p.reviews) || [];
-      const reviewsCount = allReviews.length;
-      const rating =
-        reviewsCount > 0
-          ? Number((allReviews.reduce((sum, r) => sum + r.rating, 0) / reviewsCount).toFixed(1))
-          : 5.0;
+    // Đánh giá tự động nhãn "Cửa hàng uy tín" và đồng bộ số sản phẩm đang mở bán
+    const mapped = stores.map((store) => {
+      const trust = evaluateStoreTrust({
+        products: store.products,
+        orders: store.orders,
+      });
 
-      const { products, ...rest } = store;
-      return {
+      const { products, orders, ...rest } = store;
+      return formatStoreWithRegion({
         ...rest,
-        rating,
-        reviewsCount,
-      };
+        // Phía Admin (all=true) giữ tổng sản phẩm chưa xóa; phía Người mua đồng bộ đúng số sản phẩm đang mở bán
+        _count: filters?.all
+          ? store._count
+          : { ...store._count, products: trust.activeProductsCount },
+        rating: trust.rating,
+        reviewsCount: trust.reviewsCount,
+        isTrusted: trust.isTrusted,
+        trustMetrics: trust.trustMetrics,
+      });
     });
+
+    // Ưu tiên hiển thị các Cửa hàng uy tín lên đầu danh sách ở phía Người mua
+    if (!filters?.all) {
+      mapped.sort((a: any, b: any) => Number(b.isTrusted) - Number(a.isTrusted));
+    }
+    return mapped;
   }
 
   async findOne(id: string) {
@@ -177,11 +291,21 @@ export class StoresService {
         products: {
           where: { deletedAt: null },
           select: {
+            isActive: true,
+            batches: {
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+              select: { expiryDate: true },
+            },
             reviews: {
               where: { deletedAt: null },
               select: { rating: true },
             },
+            certificates: true,
           },
+        },
+        orders: {
+          select: { status: true, shippingAddress: true },
         },
       },
     });
@@ -190,29 +314,36 @@ export class StoresService {
       throw new NotFoundException('Không tìm thấy cửa hàng');
     }
 
-    // 🟢 Tính điểm đánh giá cho trang chi tiết cửa hàng
-    const allReviews = store.products?.flatMap((p) => p.reviews) || [];
-    const reviewsCount = allReviews.length;
-    const rating =
-      reviewsCount > 0
-        ? Number((allReviews.reduce((sum, r) => sum + r.rating, 0) / reviewsCount).toFixed(1))
-        : 5.0;
+    const trust = evaluateStoreTrust({
+      products: store.products,
+      orders: store.orders,
+    });
 
-    const { products, ...rest } = store;
-    return {
+    const { products, orders, ...rest } = store;
+    return formatStoreWithRegion({
       ...rest,
-      rating,
-      reviewsCount,
-    };
+      _count: { ...store._count, products: trust.activeProductsCount },
+      rating: trust.rating,
+      reviewsCount: trust.reviewsCount,
+      isTrusted: trust.isTrusted,
+      trustMetrics: trust.trustMetrics,
+    });
   }
 
     async remove(id: string) {
     const store = await this.prisma.store.findUnique({
       where: { id, deletedAt: null },
+      include: {
+        owner: {
+          select: { id: true, email: true, fullName: true, role: true },
+        },
+      },
     });
     if (!store) {
       throw new NotFoundException('Không tìm thấy cửa hàng');
     }
+
+    const wasPending = store.owner?.role !== Role.SELLER;
 
     // 1. Khóa cửa hàng (Xóa mềm)
     await this.prisma.store.update({
@@ -225,6 +356,16 @@ export class StoresService {
       where: { id: store.ownerId },
       data: { role: Role.BUYER },
     });
+
+    // 3. Gửi email thông báo từ chối / khóa gian hàng cho chủ cửa hàng
+    if (store.owner?.email) {
+      await this.mailService.sendStoreRejectedOrLockedEmail(
+        store.owner.email,
+        store.owner.fullName,
+        store.name,
+        wasPending,
+      );
+    }
 
     return { message: 'Đã khóa/xóa cửa hàng và chuyển vai trò chủ shop về người mua thành công' };
   }

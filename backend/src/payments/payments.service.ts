@@ -25,7 +25,7 @@ export class PaymentsService {
     createPaymentDto: CreatePaymentDto,
     ipAddr: string,
   ) {
-    // 🟢 Thu thập toàn bộ danh sách mã đơn hàng cần thanh toán
+    // Thu thập toàn bộ danh sách mã đơn hàng cần thanh toán
     const targetOrderIds = Array.from(
       new Set([
         createPaymentDto.orderId,
@@ -55,7 +55,7 @@ export class PaymentsService {
       }
     }
 
-    // 🟢 1. TRƯỜNG HỢP CHỌN COD (Thanh toán khi nhận hàng cho tất cả các đơn hàng con)
+    // 1. TRƯỜNG HỢP CHỌN COD (Thanh toán khi nhận hàng cho tất cả các đơn hàng con)
     if (createPaymentDto.provider === PaymentProvider.COD) {
       for (const ord of orders) {
         if (!ord.payment) {
@@ -77,10 +77,10 @@ export class PaymentsService {
       };
     }
 
-    // 🟢 2. TRƯỜNG HỢP CHỌN VNPAY SANDBOX (Thanh toán gộp cho tất cả các đơn hàng con)
+    // 2. TRƯỜNG HỢP CHỌN VNPAY SANDBOX (Thanh toán gộp cho tất cả các đơn hàng con)
     if (createPaymentDto.provider === PaymentProvider.VNPAY) {
       const tmnCode = this.configService.get<string>('VNPAY_TMNCODE');
-      const secretKey = this.configService.get<string>('VNPAY_HASHSECRET');
+      const secretKey = this.configService.get<string>('VNPAY_HASHSECRET'); // mã bí mật để ký dữ liệu (không được tiết lộ ra ngoài)
       const vnpUrl = this.configService.get<string>('VNPAY_URL');
       const returnUrl = this.configService.get<string>('VNPAY_RETURN_URL');
 
@@ -183,7 +183,7 @@ export class PaymentsService {
       const txnRef = vnp_Params['vnp_TxnRef'];
       const responseCode = vnp_Params['vnp_ResponseCode'];
 
-      // 🟢 Tìm tất cả bản ghi Payment thuộc về phiên thanh toán này (theo transactionId hoặc orderId)
+      //  Tìm tất cả bản ghi Payment thuộc về phiên thanh toán này (theo transactionId hoặc orderId)
       const payments = await this.prisma.payment.findMany({
         where: {
           OR: [
@@ -207,7 +207,7 @@ export class PaymentsService {
       const firstOrderId = orderIds[0];
 
       if (responseCode === '00') {
-        // 🟢 Thanh toán thành công -> Cập nhật CSDL cho TẤT CẢ các đơn hàng con
+        //  Thanh toán thành công -> Cập nhật CSDL cho TẤT CẢ các đơn hàng con
         await this.prisma.$transaction(async (tx) => {
           for (const p of payments) {
             await tx.payment.update({
@@ -233,7 +233,7 @@ export class PaymentsService {
           orderIds,
         };
       } else {
-        // 🟢 Thanh toán thất bại hoặc khách đã bấm Hủy trên cổng VNPay:
+        //  Thanh toán thất bại hoặc khách đã bấm Hủy trên cổng VNPay:
         // Tự động hoàn lại tồn kho và chuyển trạng thái TẤT CẢ đơn hàng con sang CANCELLED
         await this.prisma.$transaction(async (tx) => {
           for (const p of payments) {

@@ -1,4 +1,5 @@
-import { IsString, IsOptional, IsNotEmpty } from 'class-validator';
+import { IsString, IsOptional, IsNotEmpty, IsNumber } from 'class-validator';
+import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateStoreDto {
@@ -36,4 +37,27 @@ export class CreateStoreDto {
   @IsString({ message: 'Địa chỉ cửa hàng phải là chuỗi ký tự' })
   @IsOptional()
   address?: string;
+
+  // Các mã hành chính chuẩn GHN cho kho gửi hàng của cửa hàng (không bắt buộc)
+  @ApiPropertyOptional({ example: 201, description: 'Mã Tỉnh/TP kho gửi GHN' })
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Mã Tỉnh/TP cửa hàng không hợp lệ' })
+  @IsOptional()
+  provinceId?: number;
+
+  @ApiPropertyOptional({ example: 1484, description: 'Mã Quận/Huyện kho gửi GHN' })
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Mã Quận/Huyện cửa hàng không hợp lệ' })
+  @IsOptional()
+  districtId?: number;
+
+  @ApiPropertyOptional({ example: '1A0105', description: 'Mã Phường/Xã kho gửi GHN' })
+  @IsString({ message: 'Mã Phường/Xã cửa hàng không hợp lệ' })
+  @IsOptional()
+  wardCode?: string;
+
+  @ApiPropertyOptional({ example: 'Số 12, đường Xuân Thủy' })
+  @IsString({ message: 'Địa chỉ chi tiết kho gửi không hợp lệ' })
+  @IsOptional()
+  streetDetail?: string;
 }

@@ -1,20 +1,34 @@
 import {
   Injectable,
+  BadRequestException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
+import { MailService } from '../mail/mail.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { Role } from '../auth/role.enum';
-import { parseCertificate } from '../certificates/certificate-meta.helper';
+import {
+  isCertificateVisibleToBuyer,
+  packCertificateName,
+  parseCertificate,
+} from '../certificates/certificate-meta.helper';
+import { formatStoreWithRegion } from '../shipping/store-region.helper';
+import { evaluateStoreTrust } from '../stores/store-trust.helper';
+import {
+  formatProductModeration,
+  packProductRejectReason,
+  stripProductModerationMeta,
+} from './product-moderation.helper';
 
 @Injectable()
 export class ProductsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cloudinary: CloudinaryService,
+    private readonly mailService: MailService,
   ) {}
 
   // 1. TẠO SẢN PHẨM MỚI (Tự động gán storeId theo tài khoản Seller)
@@ -54,9 +68,15 @@ export class ProductsService {
     const finalPrice = Number(price);
     const finalOriginalPrice = originalPrice ? Number(originalPrice) : null;
 
-    return this.prisma.product.create({
+    // KIỂM DUYỆT SẢN PHẨM: Sản phẩm do Người bán đăng mới mặc định isActive = false (Chờ Admin phê duyệt)
+    const isApprovedByDefault = userRole === Role.ADMIN;
+    const cleanDescription = stripProductModerationMeta(productData.description);
+
+    const created = await this.prisma.product.create({
       data: {
         ...productData,
+        description: cleanDescription,
+        isActive: isApprovedByDefault,
         category: { connect: { id: categoryId } },
         store: { connect: { id: storeId } },
         batches: {
@@ -76,9 +96,11 @@ export class ProductsService {
         batches: { orderBy: { createdAt: 'desc' } },
       },
     });
+
+    return formatProductModeration(created);
   }
 
-    // 2. LẤY DANH SÁCH SẢN PHẨM (Tự động loại bỏ các sản phẩm thuộc Gian hàng đã bị khóa/xóa)
+  // 2. LẤY DANH SÁCH SẢN PHẨM (Tự động lọc sản phẩm đã duyệt cho Người mua; hỗ trợ includeUnapproved cho Seller/Admin)
   findAll(filters?: {
     search?: string;
     categoryId?: string;
@@ -87,11 +109,17 @@ export class ProductsService {
     maxPrice?: number;
     sortBy?: string;
     order?: 'asc' | 'desc';
+    includeUnapproved?: boolean;
   }) {
-    const whereClause: any = { 
+    const whereClause: any = {
       deletedAt: null,
-      store: { deletedAt: null }, // <-- QUAN TRỌNG: Chỉ lấy sản phẩm của gian hàng ĐANG HOẠT ĐỘNG
+      store: { deletedAt: null }, // Chỉ lấy sản phẩm của gian hàng ĐANG HOẠT ĐỘNG
     };
+
+    // Mặc định phía Người mua chỉ hiển thị sản phẩm đã được Admin phê duyệt (isActive = true)
+    if (!filters?.includeUnapproved) {
+      whereClause.isActive = true;
+    }
 
     if (filters?.search) {
       whereClause.name = { contains: filters.search, mode: 'insensitive' };
@@ -134,24 +162,69 @@ export class ProductsService {
           category: true,
           store: {
             include: {
+              owner: {
+                select: { id: true, fullName: true, email: true },
+              },
               _count: {
                 select: { products: { where: { deletedAt: null } } },
               },
             },
           },
+          // Chỉ lấy đánh giá chưa bị xóa mềm để tính điểm sao chính xác
           reviews: {
+            where: { deletedAt: null },
             select: { id: true, rating: true },
           },
           certificates: true,
-          batches: { orderBy: { createdAt: 'desc' } },
+          // Lấy thêm orderItems (loại trừ đơn đã hủy) để tính chính xác số lượng đã bán của từng lô
+          batches: {
+            orderBy: { createdAt: 'desc' },
+            include: {
+              orderItems: {
+                where: {
+                  order: { status: { not: 'CANCELLED' } },
+                },
+                select: { quantity: true },
+              },
+            },
+          },
         },
         orderBy: orderByClause,
       })
       .then((products) => {
-        const mapped = products.map((p) => ({
-          ...p,
-          certificates: (p.certificates || []).map((c) => parseCertificate(c)),
-        }));
+        const mapped = products.map((p) => {
+          const parsedCerts = (p.certificates || []).map((c) =>
+            parseCertificate(c),
+          );
+          // Phía Người mua chỉ hiển thị chứng nhận đã duyệt, đủ hồ sơ (cơ quan cấp, hạn, ảnh thật) và còn hiệu lực
+          const visibleCerts = filters?.includeUnapproved
+            ? parsedCerts
+            : parsedCerts.filter((c) => isCertificateVisibleToBuyer(c));
+
+          // Tính số lượng đã bán riêng cho từng lô hàng (không đụng đến product.soldCount tích lũy)
+          const batchesWithSold = (p.batches || []).map((b: any) => {
+            const { orderItems, ...batchData } = b;
+            const batchSoldCount = (orderItems || []).reduce(
+              (sum: number, oi: any) => sum + (oi.quantity || 0),
+              0,
+            );
+            return {
+              ...batchData,
+              soldCount: batchSoldCount,
+            };
+          });
+
+          // Lô mới nhất đứng đầu danh sách -> nếu vừa nhập lô mới thì latestBatchSoldCount = 0
+          const latestBatchSoldCount = batchesWithSold[0]?.soldCount ?? 0;
+
+          return formatProductModeration({
+            ...p,
+            batches: batchesWithSold,
+            latestBatchSoldCount,
+            store: p.store ? formatStoreWithRegion(p.store) : p.store,
+            certificates: visibleCerts,
+          });
+        });
         if (filters?.sortBy === 'price') {
           return mapped.sort((a, b) => {
             const priceA = a.batches?.[0]?.price || 0;
@@ -172,16 +245,49 @@ export class ProductsService {
         store: { deletedAt: null }, // <-- Không hiển thị nếu gian hàng đã bị khóa
       },
       include: {
-        batches: { orderBy: { createdAt: 'desc' } },
+        // Kèm orderItems chưa hủy để tính đúng lượt bán của riêng lô mới nhất
+        batches: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            orderItems: {
+              where: {
+                order: { status: { not: 'CANCELLED' } },
+              },
+              select: { quantity: true },
+            },
+          },
+        },
         category: true,
         store: {
           include: {
             _count: {
               select: { products: { where: { deletedAt: null } } },
             },
+            // Lấy sản phẩm kèm lô mới nhất, đánh giá, chứng nhận và đơn hàng để đánh giá uy tín cửa hàng
+            products: {
+              where: { deletedAt: null },
+              select: {
+                isActive: true,
+                batches: {
+                  orderBy: { createdAt: 'desc' },
+                  take: 1,
+                  select: { expiryDate: true },
+                },
+                reviews: {
+                  where: { deletedAt: null },
+                  select: { rating: true },
+                },
+                certificates: true,
+              },
+            },
+            orders: {
+              select: { status: true, shippingAddress: true },
+            },
           },
         },
+        // Chỉ hiển thị các đánh giá chưa bị xóa mềm
         reviews: {
+          where: { deletedAt: null },
           include: {
             user: {
               select: {
@@ -201,10 +307,51 @@ export class ProductsService {
       throw new NotFoundException('Sản phẩm không tồn tại hoặc gian hàng đã ngừng kinh doanh!');
     }
 
-    return {
+    // Trang chi tiết sản phẩm phía Người mua chỉ hiển thị chứng nhận đã duyệt, đủ hồ sơ và còn hạn hiệu lực
+    const approvedCertificates = (product.certificates || [])
+      .map((c) => parseCertificate(c))
+      .filter((c) => isCertificateVisibleToBuyer(c));
+
+    // Tính lượt bán riêng của từng lô và lấy lượt bán của lô mới nhất
+    const batchesWithSold = (product.batches || []).map((b: any) => {
+      const { orderItems, ...batchData } = b;
+      const batchSoldCount = (orderItems || []).reduce(
+        (sum: number, oi: any) => sum + (oi.quantity || 0),
+        0,
+      );
+      return {
+        ...batchData,
+        soldCount: batchSoldCount,
+      };
+    });
+    const latestBatchSoldCount = batchesWithSold[0]?.soldCount ?? 0;
+
+    // Đồng bộ số lượng sản phẩm, điểm sao thật và nhãn "Cửa hàng uy tín" cho khung Thông tin cửa hàng
+    let formattedStore: any = product.store;
+    if (product.store) {
+      const { products: storeProducts, orders: storeOrders, ...storeRest } =
+        product.store as any;
+      const trust = evaluateStoreTrust({
+        products: storeProducts,
+        orders: storeOrders,
+      });
+      formattedStore = formatStoreWithRegion({
+        ...storeRest,
+        _count: { ...storeRest._count, products: trust.activeProductsCount },
+        rating: trust.rating,
+        reviewsCount: trust.reviewsCount,
+        isTrusted: trust.isTrusted,
+        trustMetrics: trust.trustMetrics,
+      });
+    }
+
+    return formatProductModeration({
       ...product,
-      certificates: (product.certificates || []).map((c) => parseCertificate(c)),
-    };
+      batches: batchesWithSold,
+      latestBatchSoldCount,
+      store: formattedStore,
+      certificates: approvedCertificates,
+    });
   }
 
   // 4. CẬP NHẬT SẢN PHẨM (Kiểm tra quyền sở hữu BOLA/IDOR)
@@ -266,6 +413,18 @@ export class ProductsService {
     if (storageCondition !== undefined)
       batchUpdateData.storageCondition = storageCondition;
 
+    // BẢO MẬT KIỂM DUYỆT: Người bán không được tự bật isActive = true để vượt kiểm duyệt
+    if (userRole !== Role.ADMIN) {
+      delete productData.isActive;
+    }
+
+    // Nếu sản phẩm đang bị từ chối và Người bán chỉnh sửa lại -> tự động xóa lý do từ chối cũ, đưa về Chờ duyệt lại
+    if (productData.description !== undefined) {
+      productData.description = stripProductModerationMeta(productData.description);
+    } else if (!product.isActive) {
+      productData.description = stripProductModerationMeta(product.description);
+    }
+
     // 1. Cập nhật thông tin cơ bản sản phẩm
     const updatedProduct = await this.prisma.product.update({
       where: { id },
@@ -290,7 +449,95 @@ export class ProductsService {
       }
     }
 
-    return updatedProduct;
+    return formatProductModeration(updatedProduct);
+  }
+
+  // 4B. ADMIN KIỂM DUYỆT SẢN PHẨM (PHÊ DUYỆT HOẶC TỪ CHỐI KÈM LÝ DO)
+  async moderate(
+    id: string,
+    action: 'APPROVE' | 'REJECT',
+    reason?: string,
+    approveCertificates?: boolean,
+  ) {
+    const product = await this.prisma.product.findUnique({
+      where: { id, deletedAt: null },
+      include: {
+        certificates: true,
+        store: {
+          include: {
+            owner: { select: { fullName: true, email: true } },
+          },
+        },
+      },
+    });
+
+    if (!product) {
+      throw new NotFoundException('Sản phẩm không tồn tại!');
+    }
+
+    if (action !== 'APPROVE' && action !== 'REJECT') {
+      throw new BadRequestException('Hành động kiểm duyệt không hợp lệ!');
+    }
+
+    if (action === 'REJECT' && !reason?.trim()) {
+      throw new BadRequestException(
+        'Vui lòng nhập lý do từ chối để người bán biết cần chỉnh sửa gì!',
+      );
+    }
+
+    // Nếu APPROVE: bật isActive = true & xóa cờ từ chối cũ
+    // Nếu REJECT : giữ isActive = false & gắn lý do từ chối vào description
+    const isApproved = action === 'APPROVE';
+    const nextDescription = isApproved
+      ? stripProductModerationMeta(product.description)
+      : packProductRejectReason(product.description, reason!.trim());
+
+    const updated = await this.prisma.product.update({
+      where: { id },
+      data: {
+        isActive: isApproved,
+        description: nextDescription,
+      },
+      include: {
+        category: true,
+        store: true,
+        batches: { orderBy: { createdAt: 'desc' } },
+      },
+    });
+
+    // Nếu Admin duyệt sản phẩm VÀ chọn duyệt gộp luôn các chứng nhận đang chờ của sản phẩm này
+    if (isApproved && approveCertificates && product.certificates?.length > 0) {
+      for (const cert of product.certificates) {
+        const parsedCert = parseCertificate(cert);
+        if (parsedCert.moderationStatus === 'PENDING') {
+          await this.prisma.certificate.update({
+            where: { id: cert.id },
+            data: {
+              name: packCertificateName(
+                parsedCert.name,
+                parsedCert.issuer,
+                parsedCert.expiryDate,
+                'APPROVED',
+                null,
+              ),
+            },
+          });
+        }
+      }
+    }
+
+    // Gửi email thông báo kết quả kiểm duyệt về cho chủ cửa hàng
+    if (product.store?.owner?.email) {
+      await this.mailService.sendProductModerationEmail(
+        product.store.owner.email,
+        product.store.owner.fullName,
+        product.name,
+        isApproved,
+        reason?.trim() || null,
+      );
+    }
+
+    return formatProductModeration(updated);
   }
 
   // 5. XÓA MỀM SẢN PHẨM (Kiểm tra quyền sở hữu BOLA/IDOR)

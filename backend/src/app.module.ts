@@ -17,6 +17,7 @@ import { ReviewsModule } from './reviews/reviews.module';
 import { ProductBatchesModule } from './product-batches/product-batches.module';
 import { CertificatesModule } from './certificates/certificates.module';
 import { PaymentsModule } from './payments/payments.module';
+import { ShippingModule } from './shipping/shipping.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { PaymentsModule } from './payments/payments.module';
     ProductBatchesModule,
     CertificatesModule,
     PaymentsModule,
+    ShippingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

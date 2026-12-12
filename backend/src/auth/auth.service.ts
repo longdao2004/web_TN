@@ -100,9 +100,10 @@ export class AuthService {
     });
 
     try {
-      await this.mailService.sendWelcomeEmail(
+      await this.mailService.sendSellerRegistrationEmail(
         result.user.email,
         result.user.fullName,
+        result.store.name,
       );
     } catch {
       // Bỏ qua lỗi gửi email để không làm gián đoạn quá trình đăng ký

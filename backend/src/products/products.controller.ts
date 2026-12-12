@@ -18,6 +18,7 @@ import { ApiBearerAuth, ApiConsumes, ApiBody } from '@nestjs/swagger'; // <-- Th
 import { ProductsService } from './products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { ModerateProductDto } from './dto/moderate-product.dto';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { checkRole } from '../auth/auth.helper';
 import { Role } from '../auth/role.enum';
@@ -89,6 +90,7 @@ export class ProductsController {
     @Query('maxPrice') maxPrice?: string,
     @Query('sortBy') sortBy?: string,
     @Query('order') order?: 'asc' | 'desc',
+    @Query('includeUnapproved') includeUnapproved?: string,
   ) {
     return this.productsService.findAll({
       search,
@@ -98,12 +100,30 @@ export class ProductsController {
       maxPrice: maxPrice ? Number(maxPrice) : undefined,
       sortBy,
       order,
+      includeUnapproved: includeUnapproved === 'true',
     });
   }
 
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.productsService.findOne(id);
+  }
+
+  // API kiểm duyệt sản phẩm dành riêng cho Quản trị viên (Duyệt / Từ chối kèm lý do)
+  @UseGuards(AuthGuard('jwt'))
+  @Patch(':id/moderate')
+  moderate(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() dto: ModerateProductDto,
+  ) {
+    checkRole(req, [Role.ADMIN]);
+    return this.productsService.moderate(
+      id,
+      dto.action,
+      dto.reason,
+      dto.approveCertificates,
+    );
   }
 
   @UseGuards(AuthGuard('jwt'))
@@ -126,6 +146,3 @@ export class ProductsController {
     return this.productsService.remove(id, req.user.userId, req.user.role);
   }
 }
-
-
-

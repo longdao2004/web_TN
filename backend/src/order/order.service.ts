@@ -8,61 +8,88 @@ import { PrismaService } from '../prisma/prisma.service';
 import { OrderStatus } from '@prisma/client';
 import { CreateOrderDto } from './dto/order.dto';
 import { Role } from '../auth/role.enum';
+import { ShippingService } from '../shipping/shipping.service';
+import { parseStoreAddress } from '../shipping/store-region.helper';
 
 @Injectable()
 export class OrderService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private shippingService: ShippingService,
+  ) {}
 
-  // Gắn tên người nhận hàng vào chuỗi lưu trữ (không cần thay đổi DB Schema)
-  private buildStoredAddress(shippingAddress: string, receiverName?: string) {
-    const cleanAddr = (shippingAddress || '').trim();
+  // Gắn tên người nhận & mã địa chỉ GHN vào chuỗi lưu trữ (không cần thay đổi DB Schema)
+  private buildStoredAddress(
+    shippingAddress: string,
+    receiverName?: string,
+    toDistrictId?: number,
+    toWardCode?: string,
+  ) {
+    let stored = (shippingAddress || '').trim();
     const cleanName = (receiverName || '').trim();
-    return cleanName ? `${cleanAddr} || [RECEIVER_NAME]:${cleanName}` : cleanAddr;
+    if (cleanName) {
+      stored += ` || [RECEIVER_NAME]:${cleanName}`;
+    }
+    if (toDistrictId && toWardCode) {
+      stored += ` || [GHN_DEST]:${Number(toDistrictId)}|${String(toWardCode).trim()}`;
+    }
+    return stored;
   }
 
-  // Lấy địa chỉ giao hàng gốc (giữ nguyên thẻ [RECEIVER_NAME] nếu có), loại bỏ các thẻ ghi chú hủy/nhắc
+  // Lấy phần gốc địa chỉ (giữ [RECEIVER_NAME], [GHN_DEST], [GHN_CODE]), loại bỏ cờ hủy/nhắc
   private getCleanAddress(shippingAddress: string) {
-    return (shippingAddress || '')
-      .split(' || [CANCEL_INFO]:')[0]
-      .split(' || [ADMIN_REMIND]:')[0];
+    const parts = (shippingAddress || '').split(' || ');
+    const kept = parts.filter(
+      (part) =>
+        !part.startsWith('[CANCEL_INFO]:') &&
+        !part.startsWith('[ADMIN_REMIND]:'),
+    );
+    return kept.join(' || ');
   }
 
-  // Bóc tách thông tin người nhận, hủy đơn và lời nhắc nhở khẩn cấp từ Admin lưu kèm trong shippingAddress (không cần sửa DB Schema)
+  // Bóc tách toàn bộ metadata (người nhận, mã GHN, hủy đơn, lời nhắc Admin) lưu kèm trong shippingAddress
   private parseCancelInfo(order: any) {
     if (!order) return order;
-    let cleanAddress = order.shippingAddress || '';
+    const raw = order.shippingAddress || '';
+    const segments = raw.split(' || ');
+    const addressParts: string[] = [];
+
     let receiverName: string | null = null;
     let cancelledBy: string | null = null;
     let cancelReason: string | null = null;
     let adminRemind: string | null = null;
+    let trackingCode: string | null = null;
+    let ghnDistrictId: number | null = null;
+    let ghnWardCode: string | null = null;
 
-    const remindMarker = ' || [ADMIN_REMIND]:';
-    if (cleanAddress.includes(remindMarker)) {
-      const [before, remindText] = cleanAddress.split(remindMarker);
-      cleanAddress = before;
-      adminRemind = remindText || null;
-    }
-
-    const cancelMarker = ' || [CANCEL_INFO]:';
-    if (cleanAddress.includes(cancelMarker)) {
-      const [before, meta] = cleanAddress.split(cancelMarker);
-      cleanAddress = before;
-      const [role, ...reasonParts] = (meta || '').split('|');
-      cancelledBy = role || null;
-      cancelReason = reasonParts.join('|') || null;
-    }
-
-    const receiverMarker = ' || [RECEIVER_NAME]:';
-    if (cleanAddress.includes(receiverMarker)) {
-      const [before, nameText] = cleanAddress.split(receiverMarker);
-      cleanAddress = before;
-      receiverName = nameText?.trim() || null;
+    for (const seg of segments) {
+      if (seg.startsWith('[ADMIN_REMIND]:')) {
+        adminRemind = seg.slice('[ADMIN_REMIND]:'.length).trim() || null;
+      } else if (seg.startsWith('[CANCEL_INFO]:')) {
+        const meta = seg.slice('[CANCEL_INFO]:'.length);
+        const [role, ...reasonParts] = meta.split('|');
+        cancelledBy = role || null;
+        cancelReason = reasonParts.join('|') || null;
+      } else if (seg.startsWith('[RECEIVER_NAME]:')) {
+        receiverName = seg.slice('[RECEIVER_NAME]:'.length).trim() || null;
+      } else if (seg.startsWith('[GHN_CODE]:')) {
+        trackingCode = seg.slice('[GHN_CODE]:'.length).trim() || null;
+      } else if (seg.startsWith('[GHN_DEST]:')) {
+        const [dId, wCode] = seg.slice('[GHN_DEST]:'.length).split('|');
+        ghnDistrictId = dId ? Number(dId) : null;
+        ghnWardCode = wCode?.trim() || null;
+      } else if (seg.trim()) {
+        addressParts.push(seg.trim());
+      }
     }
 
     return {
       ...order,
-      shippingAddress: cleanAddress,
+      shippingAddress: addressParts.join(' || '),
       receiverName: receiverName || order.user?.fullName || null,
+      trackingCode,
+      ghnDistrictId,
+      ghnWardCode,
       cancelledBy,
       cancelReason,
       adminRemind,
@@ -81,12 +108,24 @@ export class OrderService {
 
       const product = await this.prisma.product.findUnique({
         where: { id: productId, deletedAt: null },
-        include: { batches: { orderBy: { createdAt: 'desc' } } },
+        include: {
+          store: true,
+          batches: { orderBy: { createdAt: 'desc' } },
+        },
       });
 
       if (!product) throw new NotFoundException('Sản phẩm không tồn tại!');
       if (!product.isActive) {
-        throw new BadRequestException('Sản phẩm này hiện đang tạm ngừng kinh doanh!');
+        throw new BadRequestException('Sản phẩm này hiện đang tạm ngừng kinh doanh hoặc đang chờ duyệt!');
+      }
+      if (!product.store || product.store.deletedAt !== null) {
+        throw new BadRequestException('Gian hàng này hiện đã ngừng kinh doanh!');
+      }
+      // Chặn chủ cửa hàng tự đặt mua sản phẩm của chính mình (chống buff đơn/đánh giá ảo)
+      if (product.store.ownerId === userId) {
+        throw new BadRequestException(
+          'Bạn không thể tự đặt mua sản phẩm từ chính cửa hàng của mình!',
+        );
       }
       const latestBatch = product.batches[0];
       if (!latestBatch) {
@@ -119,7 +158,12 @@ export class OrderService {
             storeId: product.storeId,
             totalAmount,
             shippingFee, // Lưu phí ship vào database
-            shippingAddress: this.buildStoredAddress(dto.shippingAddress, dto.receiverName),
+            shippingAddress: this.buildStoredAddress(
+              dto.shippingAddress,
+              dto.receiverName,
+              dto.toDistrictId,
+              dto.toWardCode,
+            ),
             phone: dto.phone,
             status: OrderStatus.PENDING,
             items: {
@@ -204,29 +248,61 @@ export class OrderService {
       for (const storeId of Object.keys(itemsByStore)) {
         const storeItems = itemsByStore[storeId];
         let storeTotal = 0;
+        const validatedItems: Array<{ item: (typeof storeItems)[number]; latestBatch: any }> = [];
 
+        // Kiểm tra lại toàn bộ trạng thái sản phẩm, cửa hàng, HSD và tồn kho TỨC THỜI trong Transaction
+        // (Ngăn trường hợp hàng bị xóa/chờ duyệt/khóa shop sau khi thêm vào giỏ và chống bán âm kho)
         for (const item of storeItems) {
-          const latestBatch = item.product.batches[0];
-          if (!latestBatch) {
+          const freshProduct = await tx.product.findUnique({
+            where: { id: item.productId },
+            include: {
+              store: true,
+              batches: { orderBy: { createdAt: 'desc' }, take: 1 },
+            },
+          });
+
+          if (!freshProduct || freshProduct.deletedAt !== null || !freshProduct.isActive) {
             throw new BadRequestException(
-              `Sản phẩm ${item.product.name} chưa có lô hàng để bán!`,
+              `Sản phẩm "${item.product.name}" đã bị xóa hoặc đang chờ duyệt lại, vui lòng xóa khỏi giỏ hàng!`,
             );
           }
-          // Chặn đặt hàng nếu sản phẩm trong giỏ đã hết hạn
+
+          if (!freshProduct.store || freshProduct.store.deletedAt !== null) {
+            throw new BadRequestException(
+              `Gian hàng của sản phẩm "${freshProduct.name}" hiện đã ngừng kinh doanh!`,
+            );
+          }
+
+          // Chặn chủ cửa hàng tự mua sản phẩm của chính mình
+          if (freshProduct.store.ownerId === userId) {
+            throw new BadRequestException(
+              `Bạn không thể tự đặt mua sản phẩm "${freshProduct.name}" từ chính cửa hàng của mình!`,
+            );
+          }
+
+          const latestBatch = freshProduct.batches[0];
+          if (!latestBatch) {
+            throw new BadRequestException(
+              `Sản phẩm ${freshProduct.name} chưa có lô hàng để bán!`,
+            );
+          }
+          // Chặn đặt hàng nếu lô hàng mới nhất đã hết hạn sử dụng
           if (new Date(latestBatch.expiryDate).getTime() <= Date.now()) {
             throw new BadRequestException(
-              `Sản phẩm "${item.product.name}" đã hết hạn sử dụng, không thể đặt hàng! Vui lòng xóa khỏi giỏ hàng.`,
+              `Sản phẩm "${freshProduct.name}" đã hết hạn sử dụng, không thể đặt hàng! Vui lòng xóa khỏi giỏ hàng.`,
             );
           }
           if (latestBatch.quantity < item.quantity) {
             throw new BadRequestException(
-              `Sản phẩm ${item.product.name} không đủ tồn kho (còn ${latestBatch.quantity})!`,
+              `Sản phẩm ${freshProduct.name} không đủ tồn kho (còn ${latestBatch.quantity})!`,
             );
           }
+
           storeTotal += latestBatch.price * item.quantity;
+          validatedItems.push({ item, latestBatch });
         }
 
-        // 🟢 Phí vận chuyển cho từng cửa hàng: Ưu tiên lấy phí riêng theo từng storeId nếu có
+        // Phí vận chuyển cho từng cửa hàng: Ưu tiên lấy phí riêng theo từng storeId nếu có
         let storeShippingFee = 0;
         if (dto.storeShippingFees && dto.storeShippingFees[storeId] !== undefined) {
           storeShippingFee = Number(dto.storeShippingFees[storeId]) || 0;
@@ -236,33 +312,34 @@ export class OrderService {
         }
         const finalStoreTotal = storeTotal + storeShippingFee;
 
-        // Tạo đơn hàng riêng cho từng Store
+        // Tạo đơn hàng riêng cho từng Store dựa trên dữ liệu lô đã xác thực trong Transaction
         const order = await tx.order.create({
           data: {
             userId,
             storeId,
             totalAmount: finalStoreTotal,
             shippingFee: storeShippingFee, // Lưu phí ship vào database
-            shippingAddress: this.buildStoredAddress(dto.shippingAddress, dto.receiverName),
+            shippingAddress: this.buildStoredAddress(
+              dto.shippingAddress,
+              dto.receiverName,
+              dto.toDistrictId,
+              dto.toWardCode,
+            ),
             phone: dto.phone,
             status: OrderStatus.PENDING,
             items: {
-              create: storeItems.map((item) => {
-                const latestBatch = item.product.batches[0];
-                return {
-                  productId: item.productId,
-                  productBatchId: latestBatch.id,
-                  quantity: item.quantity,
-                  priceAtPurchase: latestBatch.price,
-                };
-              }),
+              create: validatedItems.map(({ item, latestBatch }) => ({
+                productId: item.productId,
+                productBatchId: latestBatch.id,
+                quantity: item.quantity,
+                priceAtPurchase: latestBatch.price,
+              })),
             },
           },
         });
 
         // Trừ tồn kho và tăng soldCount nguyên tử cho từng sản phẩm
-        for (const item of storeItems) {
-          const latestBatch = item.product.batches[0];
+        for (const { item, latestBatch } of validatedItems) {
           await tx.productBatch.update({
             where: { id: latestBatch.id },
             data: { quantity: { decrement: item.quantity } },
@@ -378,7 +455,16 @@ export class OrderService {
   ) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      include: { items: true },
+      include: {
+        user: { select: { fullName: true, phone: true } },
+        store: { select: { name: true, phone: true, address: true } },
+        payment: true,
+        items: {
+          include: {
+            product: { select: { name: true } },
+          },
+        },
+      },
     });
 
     if (!order) {
@@ -416,11 +502,39 @@ export class OrderService {
       );
     }
 
-    // 3. XỬ LÝ HỦY ĐƠN: Hoàn trả số lượng nông sản về đúng lô hàng, giảm số lượng đã bán & lưu kèm lý do hủy
+    // 2B. KHÓA CHẶT THỨ TỰ CHUYỂN TRẠNG THÁI HỢP LỆ (Không cho nhảy cóc bỏ qua bước giao vận GHN hoặc quay ngược trạng thái)
+    if (status !== OrderStatus.CANCELLED) {
+      const allowedNextStatus: Partial<Record<OrderStatus, OrderStatus>> = {
+        [OrderStatus.PENDING]: OrderStatus.PACKING,
+        [OrderStatus.PACKING]: OrderStatus.SHIPPING,
+        [OrderStatus.SHIPPING]: OrderStatus.COMPLETED,
+      };
+      if (allowedNextStatus[order.status] !== status) {
+        throw new BadRequestException(
+          `Không thể chuyển trạng thái đơn hàng từ ${order.status} sang ${status}! Vui lòng thực hiện đúng tuần tự.`,
+        );
+      }
+    }
+
+    // 3. XỬ LÝ HỦY ĐƠN: Hoàn trả số lượng nông sản về đúng lô hàng, giảm số lượng đã bán & hủy vận đơn GHN nếu đã tạo
     if (status === OrderStatus.CANCELLED) {
-      return this.prisma.$transaction(async (tx) => {
+      const parsedBeforeCancel = this.parseCancelInfo(order);
+
+      const cancelledOrder = await this.prisma.$transaction(async (tx) => {
+        // Kiểm tra lại trạng thái tức thời TRONG Transaction để chống race condition hoàn kho 2 lần
+        const freshOrder = await tx.order.findUnique({ where: { id: orderId } });
+        if (
+          !freshOrder ||
+          freshOrder.status === OrderStatus.CANCELLED ||
+          freshOrder.status === OrderStatus.COMPLETED
+        ) {
+          throw new BadRequestException(
+            'Đơn hàng này đã được hủy hoặc đã hoàn thành trước đó, không thể hủy lại!',
+          );
+        }
+
         const marker = ' || [CANCEL_INFO]:';
-        const cleanAddress = this.getCleanAddress(order.shippingAddress);
+        const cleanAddress = this.getCleanAddress(freshOrder.shippingAddress);
         const reasonText =
           cancelReason ||
           (userRole === Role.SELLER
@@ -450,6 +564,15 @@ export class OrderService {
         }
         return this.parseCancelInfo(updatedOrder);
       });
+
+      // Hủy vận đơn GHN sau khi đã chốt hủy thành công trong DB (tránh hủy nhầm nếu giao dịch lỗi)
+      if (parsedBeforeCancel.trackingCode) {
+        await this.shippingService.cancelGhnOrder(
+          parsedBeforeCancel.trackingCode,
+        );
+      }
+
+      return cancelledOrder;
     }
 
     // 4. XỬ LÝ HOÀN THÀNH ĐƠN (COMPLETED): Tự động đánh dấu thanh toán COD thành công
@@ -460,14 +583,54 @@ export class OrderService {
       });
     }
 
-    // 5. Cập nhật các trạng thái thông thường (PACKING, SHIPPING) do Shop thực hiện
+    // 5. KHI SHOP BẤM "GIAO HÀNG NGAY" (SHIPPING): Tự động đẩy vận đơn thật lên GHN Sandbox
+    let nextStoredAddress = this.getCleanAddress(order.shippingAddress);
+    if (status === OrderStatus.SHIPPING) {
+      const parsedOrder = this.parseCancelInfo(order);
+      if (!parsedOrder.trackingCode) {
+        const totalQty = order.items.reduce(
+          (sum, it) => sum + (it.quantity || 1),
+          0,
+        );
+        const isPaid = Boolean(order.payment?.isSuccess);
+        // Lấy đúng địa chỉ kho gửi của Cửa hàng (nếu shop đã cài đặt khu vực GHN)
+        const parsedStore = parseStoreAddress(order.store?.address);
+
+        const ghnResult = await this.shippingService.createGhnOrder({
+          fromName: order.store?.name || 'AgriMarket - Kho Nông Sản Sạch',
+          fromPhone: order.store?.phone || undefined,
+          fromAddress: parsedStore.address || undefined,
+          fromDistrictId: parsedStore.shippingRegion?.districtId,
+          fromWardCode: parsedStore.shippingRegion?.wardCode,
+          toName:
+            parsedOrder.receiverName || order.user?.fullName || 'Khách hàng',
+          toPhone: order.phone || order.user?.phone || '0987654321',
+          toAddress: parsedOrder.shippingAddress || 'Hà Nội',
+          toDistrictId: parsedOrder.ghnDistrictId,
+          toWardCode: parsedOrder.ghnWardCode,
+          codAmount: isPaid ? 0 : order.totalAmount,
+          weight: Math.max(500, totalQty * 500),
+          clientOrderCode: `AGRI-${order.id.slice(0, 8).toUpperCase()}`,
+          items: order.items.map((it: any) => ({
+            name: it.product?.name || 'Nông sản sạch',
+            quantity: it.quantity,
+            price: it.priceAtPurchase,
+          })),
+        });
+
+        if (ghnResult?.orderCode) {
+          nextStoredAddress = `${nextStoredAddress} || [GHN_CODE]:${ghnResult.orderCode}`;
+        }
+      }
+    }
+
+    // 6. Cập nhật các trạng thái thông thường (PACKING, SHIPPING, COMPLETED)
     const updated = await this.prisma.order.update({
       where: { id: orderId },
       data: {
         status,
-        // Nếu Shop đã bấm giao hàng hoặc hoàn thành thì gỡ cờ nhắc nhở của Admin
         ...(status === OrderStatus.SHIPPING || status === OrderStatus.COMPLETED
-          ? { shippingAddress: this.getCleanAddress(order.shippingAddress) }
+          ? { shippingAddress: nextStoredAddress }
           : {}),
       },
     });
@@ -508,12 +671,27 @@ export class OrderService {
   async cancelOrder(orderId: string, userId: string) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      include: { items: true },
+      include: {
+        user: { select: { fullName: true, phone: true } },
+        store: { select: { name: true, phone: true, address: true } },
+        payment: true,
+        items: {
+          include: {
+            product: { select: { name: true } },
+          },
+        },
+      },
     });
 
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng!');
     if (order.userId !== userId) {
       throw new ForbiddenException('Bạn không có quyền hủy đơn hàng này!');
+    }
+    // Chặn lớp 2: Đơn đã thanh toán trực tuyến (VNPay) thành công không thể tự hủy trực tiếp
+    if (order.payment?.isSuccess) {
+      throw new BadRequestException(
+        'Đơn hàng đã thanh toán trực tuyến thành công, không thể tự hủy trực tiếp!',
+      );
     }
 
     return this.prisma.$transaction(async (tx) => {

@@ -64,11 +64,27 @@ export class CreateOrderDto {
   @IsOptional()
   shippingFee?: number;
 
-  // 🟢 Phí vận chuyển chi tiết cho từng gian hàng (Key là storeId, Value là số tiền ship)
+  //  Phí vận chuyển chi tiết cho từng gian hàng (Key là storeId, Value là số tiền ship)
   @ApiProperty({
     required: false,
     description: 'Phí vận chuyển riêng biệt cho từng gian hàng',
   })
   @IsOptional()
   storeShippingFees?: Record<string, number>;
+
+  @ApiProperty({
+    required: false,
+    description: 'Mã quận/huyện nhận hàng GHN để tạo vận đơn Sandbox',
+  })
+  @IsNumber({}, { message: 'Mã quận/huyện phải là số' })
+  @IsOptional()
+  toDistrictId?: number;
+
+  @ApiProperty({
+    required: false,
+    description: 'Mã phường/xã nhận hàng GHN để tạo vận đơn Sandbox',
+  })
+  @IsString({ message: 'Mã phường/xã phải là chuỗi ký tự' })
+  @IsOptional()
+  toWardCode?: string;
 }

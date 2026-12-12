@@ -1,5 +1,6 @@
 import {
   Injectable,
+  BadRequestException,
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
@@ -34,14 +35,29 @@ export class ProductBatchesService {
       );
     }
 
-    // 3. Tạo lô hàng
+    // 3. Kiểm tra tính hợp lệ của ngày thu hoạch, hạn sử dụng, số lượng và giá bán
+    const harvestDate = new Date(createProductBatchDto.harvestDate);
+    const expiryDate = new Date(createProductBatchDto.expiryDate);
+    if (expiryDate.getTime() <= harvestDate.getTime()) {
+      throw new BadRequestException(
+        'Hạn sử dụng của lô hàng phải lớn hơn ngày thu hoạch!',
+      );
+    }
+    if (Number(createProductBatchDto.quantity) < 0) {
+      throw new BadRequestException('Số lượng tồn kho không được nhỏ hơn 0!');
+    }
+    if (Number(createProductBatchDto.price) <= 0) {
+      throw new BadRequestException('Giá bán của lô hàng phải lớn hơn 0!');
+    }
+
+    // 4. Tạo lô hàng
     return this.prisma.productBatch.create({
       data: {
         productId: createProductBatchDto.productId,
-        harvestDate: new Date(createProductBatchDto.harvestDate),
-        expiryDate: new Date(createProductBatchDto.expiryDate),
-        quantity: createProductBatchDto.quantity,
-        price: createProductBatchDto.price,
+        harvestDate,
+        expiryDate,
+        quantity: Number(createProductBatchDto.quantity),
+        price: Number(createProductBatchDto.price),
       },
     });
   }
@@ -85,6 +101,21 @@ export class ProductBatchesService {
       updateData.harvestDate = new Date(updateData.harvestDate);
     if (updateData.expiryDate)
       updateData.expiryDate = new Date(updateData.expiryDate);
+
+    // Kiểm tra lại ràng buộc ngày, tồn kho và giá bán sau khi cập nhật
+    const nextHarvest = updateData.harvestDate || batch.harvestDate;
+    const nextExpiry = updateData.expiryDate || batch.expiryDate;
+    if (new Date(nextExpiry).getTime() <= new Date(nextHarvest).getTime()) {
+      throw new BadRequestException(
+        'Hạn sử dụng của lô hàng phải lớn hơn ngày thu hoạch!',
+      );
+    }
+    if (updateData.quantity !== undefined && Number(updateData.quantity) < 0) {
+      throw new BadRequestException('Số lượng tồn kho không được nhỏ hơn 0!');
+    }
+    if (updateData.price !== undefined && Number(updateData.price) <= 0) {
+      throw new BadRequestException('Giá bán của lô hàng phải lớn hơn 0!');
+    }
 
     return this.prisma.productBatch.update({
       where: { id: batchId },

@@ -1,9 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { formatStoreWithRegion } from '../shipping/store-region.helper';
+
+// Tỷ lệ phí hoa hồng sàn AgriMarket (5% trên tiền sản phẩm, không trích % trên phí vận chuyển)
+const PLATFORM_FEE_RATE = 0.05;
 
 @Injectable()
 export class StatisticsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private getOrderProductAmount(order: any): number {
+    const itemsSum = (order.items || []).reduce(
+      (sum: number, item: any) =>
+        sum + Number(item.quantity || 0) * Number(item.priceAtPurchase || 0),
+      0,
+    );
+    if (itemsSum > 0) return itemsSum;
+    return Math.max(
+      0,
+      Number(order.totalAmount || 0) - Number(order.shippingFee || 0),
+    );
+  }
 
   // ==========================================
   // 1. THỐNG KÊ CHO NGƯỜI BÁN (SELLER)
@@ -20,6 +37,15 @@ export class StatisticsService {
         totalOrders: 0,
         totalProducts: 0,
         totalRevenue: 0,
+        grossProductRevenue: 0,
+        netRevenue: 0,
+        platformFeeRate: PLATFORM_FEE_RATE,
+        platformFeeAmount: 0,
+        shippingSummary: {
+          totalShippingFee: 0,
+          codShippingFee: 0,
+          onlineShippingFee: 0,
+        },
         pendingOrders: 0,
         actionRequiredBatchesCount: 0,
         expiringBatchesCount: 0,
@@ -132,14 +158,35 @@ export class StatisticsService {
     const totalOrders = filteredOrders.filter((o) => o.status !== 'CANCELLED').length;
     const pendingOrders = orderStatusFunnel.pending;
 
-    let totalRevenue = 0;
+    // Tổng tiền sản phẩm (chưa trừ phí sàn, không tính phí ship) của các đơn COMPLETED
+    let grossProductRevenue = 0;
+    let totalShippingFee = 0;
+    let codShippingFee = 0;
+    let onlineShippingFee = 0;
+
     filteredOrders
       .filter((o) => o.status === 'COMPLETED')
       .forEach((o) => {
         o.items.forEach((item) => {
-          totalRevenue += item.quantity * item.priceAtPurchase;
+          grossProductRevenue += item.quantity * item.priceAtPurchase;
         });
+
+        const shipFee = Number(o.shippingFee || 0);
+        totalShippingFee += shipFee;
+        const isOnline =
+          o.payment?.provider === 'VNPAY' || o.payment?.provider === 'MOMO';
+        if (isOnline) {
+          onlineShippingFee += shipFee;
+        } else {
+          codShippingFee += shipFee;
+        }
       });
+
+    const platformFeeAmount = Math.round(
+      grossProductRevenue * PLATFORM_FEE_RATE,
+    );
+    const netRevenue = grossProductRevenue - platformFeeAmount;
+    const totalRevenue = netRevenue;
 
     const totalProducts = await this.prisma.product.count({
       where: { storeId: store.id, deletedAt: null },
@@ -165,18 +212,22 @@ export class StatisticsService {
         return o.status === 'COMPLETED' && orderDate >= d && orderDate < nextD;
       });
 
-      let dayRevenue = 0;
+      let dayGrossRevenue = 0;
       dayOrders.forEach((o) => {
         o.items.forEach((item) => {
-          dayRevenue += item.quantity * item.priceAtPurchase;
+          dayGrossRevenue += item.quantity * item.priceAtPurchase;
         });
       });
+      const dayPlatformFee = Math.round(dayGrossRevenue * PLATFORM_FEE_RATE);
+      const dayRevenue = dayGrossRevenue - dayPlatformFee;
 
       revenueChart7Days.push({
         date: dateStr,
         dayName: dayName,
         fullDate: d.toISOString().split('T')[0],
         revenue: dayRevenue,
+        grossRevenue: dayGrossRevenue,
+        platformFee: dayPlatformFee,
         ordersCount: dayOrders.length,
       });
     }
@@ -400,26 +451,39 @@ export class StatisticsService {
     }));
 
     const extractReceiverName = (shippingAddress?: string | null) => {
-      const base = (shippingAddress || '')
-        .split(' || [CANCEL_INFO]:')[0]
-        .split(' || [ADMIN_REMIND]:')[0];
-      const marker = ' || [RECEIVER_NAME]:';
-      if (!base.includes(marker)) return null;
-      return base.split(marker)[1]?.trim() || null;
+      const seg = (shippingAddress || '')
+        .split(' || ')
+        .find((s) => s.startsWith('[RECEIVER_NAME]:'));
+      return seg ? seg.slice('[RECEIVER_NAME]:'.length).trim() || null : null;
     };
 
     // Đơn hàng xuất CSV
-    const recentOrdersForExport = filteredOrders.map((o) => ({
-      id: o.id,
-      createdAt: o.createdAt,
-      customerName:
-        extractReceiverName(o.shippingAddress) || o.user?.fullName || 'Khách lẻ',
-      phone: o.phone || o.user?.phone || 'Chưa cập nhật',
-      totalAmount: o.items.reduce((s, it) => s + it.quantity * it.priceAtPurchase, 0),
-      paymentMethod: o.payment?.provider || 'COD',
-      status: o.status,
-      itemsCount: o.items.length,
-    }));
+    const recentOrdersForExport = filteredOrders.map((o) => {
+      const productAmount = o.items.reduce(
+        (s, it) => s + it.quantity * it.priceAtPurchase,
+        0,
+      );
+      const shipFee = Number(o.shippingFee || 0);
+      const feeAmount =
+        o.status === 'COMPLETED'
+          ? Math.round(productAmount * PLATFORM_FEE_RATE)
+          : 0;
+      return {
+        id: o.id,
+        createdAt: o.createdAt,
+        customerName:
+          extractReceiverName(o.shippingAddress) || o.user?.fullName || 'Khách lẻ',
+        phone: o.phone || o.user?.phone || 'Chưa cập nhật',
+        totalAmount: productAmount,
+        shippingFee: shipFee,
+        platformFee: feeAmount,
+        // Chỉ đơn COMPLETED mới ghi nhận doanh thu thực nhận; đơn hủy hoặc chưa giao xong = 0
+        netAmount: o.status === 'COMPLETED' ? productAmount - feeAmount : 0,
+        paymentMethod: o.payment?.provider || 'COD',
+        status: o.status,
+        itemsCount: o.items.length,
+      };
+    });
 
     return {
       storeName: store.name,
@@ -427,6 +491,15 @@ export class StatisticsService {
       totalOrders,
       totalProducts,
       totalRevenue,
+      grossProductRevenue,
+      netRevenue,
+      platformFeeRate: PLATFORM_FEE_RATE,
+      platformFeeAmount,
+      shippingSummary: {
+        totalShippingFee,
+        codShippingFee,
+        onlineShippingFee,
+      },
       pendingOrders,
       actionRequiredBatchesCount: expired.length + expiringSoon.length,
       expiringBatchesCount: expiringSoon.length,
@@ -508,12 +581,14 @@ export class StatisticsService {
       where: { deletedAt: null },
     });
 
-    // 3. Toàn bộ Đơn hàng trong hệ thống
+    // 3. Toàn bộ Đơn hàng trong hệ thống (kèm items và payment để tách tiền hàng và phí ship theo VNPay/COD)
     const orders = await this.prisma.order.findMany({
       orderBy: { createdAt: 'desc' },
       include: {
         user: { select: { fullName: true } },
         store: { select: { name: true } },
+        items: true,
+        payment: true,
       },
     });
 
@@ -527,15 +602,31 @@ export class StatisticsService {
       cancelled: orders.filter((o) => o.status === 'CANCELLED').length,
     };
 
-    // Doanh thu thực tế toàn sàn (các đơn COMPLETED)
+    // Doanh thu toàn sàn (GMV - chỉ tính tiền sản phẩm các đơn COMPLETED, không tính tiền ship)
+    // Đồng thời tách phí vận chuyển toàn sàn theo hình thức thanh toán (VNPay: Sàn chuyển GHN | COD: GHN tự thu)
     let totalRevenue = 0;
+    let totalShippingFee = 0;
+    let onlineShippingFee = 0;
+    let codShippingFee = 0;
     orders
       .filter((o) => o.status === 'COMPLETED')
       .forEach((o) => {
-        totalRevenue += o.totalAmount;
+        totalRevenue += this.getOrderProductAmount(o);
+        const shipFee = Number(o.shippingFee || 0);
+        totalShippingFee += shipFee;
+        const isOnline =
+          o.payment?.provider === 'VNPAY' || o.payment?.provider === 'MOMO';
+        if (isOnline) {
+          onlineShippingFee += shipFee;
+        } else {
+          codShippingFee += shipFee;
+        }
       });
 
-    // 4. Biểu đồ doanh thu toàn sàn 7 ngày gần nhất
+    // Doanh thu thực tế của website (phí hoa hồng 5% trích từ tiền sản phẩm mỗi đơn hoàn thành)
+    const platformRevenue = Math.round(totalRevenue * PLATFORM_FEE_RATE);
+
+    // 4. Biểu đồ doanh thu toàn sàn 7 ngày gần nhất (không tính tiền ship)
     const revenueChart7Days: any[] = [];
     const now = new Date();
 
@@ -558,32 +649,35 @@ export class StatisticsService {
 
       let dayRevenue = 0;
       dayOrders.forEach((o) => {
-        dayRevenue += o.totalAmount;
+        dayRevenue += this.getOrderProductAmount(o);
       });
+      const dayPlatformRevenue = Math.round(dayRevenue * PLATFORM_FEE_RATE);
 
       revenueChart7Days.push({
         date: dateStr,
         dayName: dayName,
         fullDate: d.toISOString().split('T')[0],
         revenue: dayRevenue,
+        platformRevenue: dayPlatformRevenue,
         ordersCount: dayOrders.length,
       });
     }
 
     // 5. Lấy 5 đơn hàng mới nhất toàn sàn
     const recentOrders = orders.slice(0, 5).map((o) => {
-      const base = (o.shippingAddress || '')
-        .split(' || [CANCEL_INFO]:')[0]
-        .split(' || [ADMIN_REMIND]:')[0];
-      const marker = ' || [RECEIVER_NAME]:';
-      const receiverName = base.includes(marker)
-        ? base.split(marker)[1]?.trim() || null
+      const seg = (o.shippingAddress || '')
+        .split(' || ')
+        .find((s) => s.startsWith('[RECEIVER_NAME]:'));
+      const receiverName = seg
+        ? seg.slice('[RECEIVER_NAME]:'.length).trim() || null
         : null;
       return {
         id: o.id,
         customerName: receiverName || o.user?.fullName || 'Khách vãng lai',
         storeName: o.store?.name || 'Cửa hàng nông sản',
         totalAmount: o.totalAmount,
+        productAmount: this.getOrderProductAmount(o),
+        shippingFee: Number(o.shippingFee || 0),
         status: o.status,
         createdAt: o.createdAt,
       };
@@ -591,6 +685,14 @@ export class StatisticsService {
 
     return {
       totalRevenue,
+      platformFeeRate: PLATFORM_FEE_RATE,
+      platformRevenue,
+      totalShippingFee,
+      shippingSummary: {
+        totalShippingFee,
+        onlineShippingFee,
+        codShippingFee,
+      },
       totalOrders,
       totalUsers,
       totalStores,
@@ -599,7 +701,7 @@ export class StatisticsService {
       orderStatusFunnel,
       revenueChart7Days,
       recentOrders,
-      pendingStores,
+      pendingStores: pendingStores.map((s) => formatStoreWithRegion(s)),
     };
   }
 }

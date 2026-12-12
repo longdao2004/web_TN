@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { CloudinaryService } from '../cloudinary/cloudinary.service'; // 1. Import CloudinaryService
+import { MailService } from '../mail/mail.service';
 import { Role } from '../auth/role.enum';
 import * as bcrypt from 'bcrypt';
 
@@ -11,7 +12,58 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cloudinary: CloudinaryService, // 2. Tiêm CloudinaryService vào constructor
+    private readonly mailService: MailService,
   ) {}
+
+  private readonly REGION_MARKER = ' || [GHN_USER_REGION]:';
+
+  // Bóc tách địa chỉ hiển thị sạch & mã khu vực GHN đã lưu kèm trong users.address (không đổi DB Schema)
+  private parseStoredUserAddress(rawAddress?: string | null) {
+    const raw = (rawAddress || '').trim();
+    const idx = raw.indexOf(this.REGION_MARKER);
+    if (idx === -1) {
+      return {
+        address: rawAddress ?? null,
+        shippingRegion: null as {
+          provinceId: number;
+          districtId: number;
+          wardCode: string;
+          streetDetail: string;
+        } | null,
+      };
+    }
+
+    const cleanAddress = raw.slice(0, idx).trim();
+    const meta = raw.slice(idx + this.REGION_MARKER.length);
+    const [pIdStr, dIdStr, wardCode, ...streetParts] = meta.split('|');
+    const provinceId = Number(pIdStr);
+    const districtId = Number(dIdStr);
+    const cleanWardCode = (wardCode || '').trim();
+    const streetDetail = streetParts.join('|').trim();
+
+    if (provinceId && districtId && cleanWardCode) {
+      return {
+        address: cleanAddress,
+        shippingRegion: {
+          provinceId,
+          districtId,
+          wardCode: cleanWardCode,
+          streetDetail,
+        },
+      };
+    }
+
+    return { address: cleanAddress, shippingRegion: null };
+  }
+
+  private formatUserProfile<T extends { address?: string | null }>(user: T) {
+    const parsed = this.parseStoredUserAddress(user.address);
+    return {
+      ...user,
+      address: parsed.address,
+      shippingRegion: parsed.shippingRegion,
+    };
+  }
 
   async getProfile(userId: string) {
     const user = await this.prisma.user.findUnique({
@@ -33,11 +85,11 @@ export class UsersService {
       throw new NotFoundException('Không tìm thấy người dùng');
     }
 
-    return user;
+    return this.formatUserProfile(user);
   }
 
   // 3. Nhận thêm tham số file ảnh từ Controller
-    async updateProfile(userId: string, updateUserDto: UpdateUserDto, file?: any) {
+  async updateProfile(userId: string, updateUserDto: UpdateUserDto, file?: any) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId, deletedAt: null },
     });
@@ -52,14 +104,48 @@ export class UsersService {
     }
 
     // Bóc tách tường minh các trường được phép sửa, tuyệt đối không lấy 'role'
-    const { fullName, phone, address } = updateUserDto;
+    const {
+      fullName,
+      phone,
+      address,
+      provinceId,
+      districtId,
+      wardCode,
+      streetDetail,
+    } = updateUserDto;
 
-    return this.prisma.user.update({
+    let nextStoredAddress: string | undefined = undefined;
+    const existingParsed = this.parseStoredUserAddress(user.address);
+    const cleanIncomingAddress =
+      address !== undefined
+        ? this.parseStoredUserAddress(address).address || ''
+        : undefined;
+
+    if (provinceId && districtId && wardCode) {
+      const displayAddress =
+        cleanIncomingAddress !== undefined
+          ? cleanIncomingAddress
+          : existingParsed.address || '';
+      const cleanStreet = (streetDetail || '').replace(/\|/g, ' ').trim();
+      nextStoredAddress = `${displayAddress}${this.REGION_MARKER}${Number(provinceId)}|${Number(districtId)}|${wardCode.trim()}|${cleanStreet}`;
+    } else if (cleanIncomingAddress !== undefined) {
+      // Nếu địa chỉ chữ không thay đổi so với trước, giữ nguyên mã vùng GHN đã lưu trong DB
+      if (
+        existingParsed.shippingRegion &&
+        cleanIncomingAddress.trim() === (existingParsed.address || '').trim()
+      ) {
+        nextStoredAddress = user.address ?? cleanIncomingAddress;
+      } else {
+        nextStoredAddress = cleanIncomingAddress;
+      }
+    }
+
+    const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
         ...(fullName !== undefined ? { fullName } : {}),
         ...(phone !== undefined ? { phone } : {}),
-        ...(address !== undefined ? { address } : {}),
+        ...(nextStoredAddress !== undefined ? { address: nextStoredAddress } : {}),
         ...(avatarUrl ? { avatarUrl } : {}),
       },
       select: {
@@ -74,6 +160,8 @@ export class UsersService {
         updatedAt: true,
       },
     });
+
+    return this.formatUserProfile(updated);
   }
 
   async findAll() {
@@ -110,6 +198,7 @@ export class UsersService {
     }
 
     // 3. Nếu muốn nâng lên SELLER: Bắt buộc người đó phải có hồ sơ gian hàng trong hệ thống
+    let approvedStoreName: string | null = null;
     if (updateRoleDto.role === Role.SELLER) {
       const store = await this.prisma.store.findUnique({
         where: { ownerId: id },
@@ -117,9 +206,10 @@ export class UsersService {
       if (!store) {
         throw new BadRequestException('Người dùng này chưa nộp hồ sơ gian hàng, không thể cấp quyền Người bán!');
       }
+      approvedStoreName = store.name;
     }
 
-    return this.prisma.user.update({
+    const updatedUser = await this.prisma.user.update({
       where: { id },
       data: { role: updateRoleDto.role },
       select: {
@@ -129,6 +219,21 @@ export class UsersService {
         role: true,
       },
     });
+
+    // 4. Nếu vừa phê duyệt nâng từ BUYER lên SELLER -> Gửi email chúc mừng chủ shop
+    if (
+      user.role !== Role.SELLER &&
+      updateRoleDto.role === Role.SELLER &&
+      approvedStoreName
+    ) {
+      await this.mailService.sendStoreApprovedEmail(
+        updatedUser.email,
+        updatedUser.fullName,
+        approvedStoreName,
+      );
+    }
+
+    return updatedUser;
   }
 
   async remove(id: string, currentAdminId?: string) {
@@ -137,20 +242,52 @@ export class UsersService {
       throw new BadRequestException('Quản trị viên không thể tự khóa tài khoản của chính mình!');
     }
 
+    // Kèm thông tin gian hàng để tự động khóa luôn gian hàng nếu người dùng là Người bán
     const user = await this.prisma.user.findUnique({
       where: { id, deletedAt: null },
+      include: {
+        store: {
+          select: { id: true, name: true, deletedAt: true },
+        },
+      },
     });
     if (!user) {
       throw new NotFoundException('Không tìm thấy người dùng');
     }
 
-    // Soft delete
-    await this.prisma.user.update({
-      where: { id },
-      data: { deletedAt: new Date() },
+    const now = new Date();
+    const activeStore =
+      user.store && user.store.deletedAt === null ? user.store : null;
+
+    // Khóa mềm tài khoản + tự động khóa mềm gian hàng liên kết (nếu có) trong 1 transaction
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id },
+        data: { deletedAt: now },
+      });
+
+      if (activeStore) {
+        await tx.store.update({
+          where: { id: activeStore.id },
+          data: { deletedAt: now },
+        });
+      }
     });
 
-    return { message: 'Đã khóa/xóa người dùng thành công' };
+    // Gửi email thông báo khóa tài khoản cho người dùng
+    if (user.email) {
+      await this.mailService.sendAccountLockedEmail(
+        user.email,
+        user.fullName,
+        activeStore?.name || null,
+      );
+    }
+
+    return {
+      message: activeStore
+        ? 'Đã khóa tài khoản và tự động tạm khóa gian hàng liên kết thành công'
+        : 'Đã khóa/xóa người dùng thành công',
+    };
   }
 
   // THÊM MỚI: Đổi mật khẩu chủ động cho người dùng
