@@ -1,15 +1,15 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
-const getHeaders = () => {
+const getAuthHeaders = (isFormData = false) => {
   const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
   return {
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 };
 
 export const categoryService = {
-  // 1. Lấy tất cả danh mục (kèm số lượng sản phẩm thực tế)
+  // 1. Lấy tất cả danh mục (kèm ảnh đại diện và số lượng sản phẩm thực tế)
   getAllCategories: async (): Promise<any[]> => {
     const res = await fetch(`${API_URL}/categories`, {
       method: 'GET',
@@ -21,18 +21,21 @@ export const categoryService = {
     return data.map((item: any) => ({
       id: item.id,
       name: item.name,
-      description: item.description || '',
+      imageUrl: item.imageUrl || '',
       count: item._count?.products ?? 0,
       createdAt: item.createdAt,
     }));
   },
 
-  // 2. Admin tạo danh mục mới
-  createCategory: async (data: { name: string; description?: string }): Promise<any> => {
+  // 2. Admin tạo danh mục mới (hỗ trợ FormData kèm file ảnh đại diện)
+  createCategory: async (
+    data: FormData | { name: string; description?: string },
+  ): Promise<any> => {
+    const isFormData = data instanceof FormData;
     const res = await fetch(`${API_URL}/categories`, {
       method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(data),
+      headers: getAuthHeaders(isFormData),
+      body: isFormData ? data : JSON.stringify(data),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -41,12 +44,16 @@ export const categoryService = {
     return res.json();
   },
 
-  // 3. Admin cập nhật danh mục
-  updateCategory: async (id: string, data: { name: string; description?: string }): Promise<any> => {
+  // 3. Admin cập nhật danh mục (hỗ trợ FormData thay ảnh đại diện)
+  updateCategory: async (
+    id: string,
+    data: FormData | { name: string; description?: string },
+  ): Promise<any> => {
+    const isFormData = data instanceof FormData;
     const res = await fetch(`${API_URL}/categories/${id}`, {
       method: 'PATCH',
-      headers: getHeaders(),
-      body: JSON.stringify(data),
+      headers: getAuthHeaders(isFormData),
+      body: isFormData ? data : JSON.stringify(data),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -59,7 +66,7 @@ export const categoryService = {
   deleteCategory: async (id: string): Promise<any> => {
     const res = await fetch(`${API_URL}/categories/${id}`, {
       method: 'DELETE',
-      headers: getHeaders(),
+      headers: getAuthHeaders(false),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));

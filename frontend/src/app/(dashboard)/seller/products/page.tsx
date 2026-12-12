@@ -33,7 +33,11 @@ export default function SellerProductsPage() {
     const fetchData = async () => {
       try {
         const store = await storeService.getMyStore();
-        const data = await productService.getProducts({ storeId: store.id });
+        // Lấy toàn bộ sản phẩm của cửa hàng (bao gồm cả sản phẩm Chờ duyệt và Bị từ chối)
+        const data = await productService.getProducts({
+          storeId: store.id,
+          includeUnapproved: true,
+        });
         setProducts(data);
       } catch (error) {
         console.error("Lỗi lấy danh sách sản phẩm:", error);
@@ -96,7 +100,13 @@ export default function SellerProductsPage() {
                     </span>
                   </td>
                   <td className="p-4 font-medium text-gray-900">
-                    {product.name}
+                    <div>{product.name}</div>
+                    {/* Hiển thị rõ lý do bị Admin từ chối để người bán sửa lại */}
+                    {product.moderationStatus === "REJECTED" && product.rejectReason && (
+                      <p className="text-xs text-rose-600 font-normal mt-1 whitespace-normal max-w-xs">
+                        Lý do từ chối: {product.rejectReason}
+                      </p>
+                    )}
                   </td>
                   <td className="p-4 text-gray-600">{product.category}</td>
                   <td className="p-4">
@@ -112,21 +122,32 @@ export default function SellerProductsPage() {
                   </td>
                   <td className="p-4 text-gray-600">{product.stock}</td>
                   <td className="p-4">
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-medium ${
-                        product.isExpired
-                          ? "bg-red-100 text-red-700"
+                    {/* Ưu tiên hiển thị trạng thái kiểm duyệt trước trạng thái kho */}
+                    {product.moderationStatus === "PENDING" ? (
+                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">
+                        ⏳ Chờ duyệt
+                      </span>
+                    ) : product.moderationStatus === "REJECTED" ? (
+                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">
+                        ❌ Bị từ chối
+                      </span>
+                    ) : (
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-medium ${
+                          product.isExpired
+                            ? "bg-red-100 text-red-700"
+                            : product.stock > 0
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-amber-100 text-amber-700"
+                        }`}
+                      >
+                        {product.isExpired
+                          ? "Hết hạn SD"
                           : product.stock > 0
-                            ? "bg-emerald-100 text-emerald-700"
-                            : "bg-amber-100 text-amber-700"
-                      }`}
-                    >
-                      {product.isExpired
-                        ? "Hết hạn SD"
-                        : product.stock > 0
-                          ? "Đang bán"
-                          : "Hết hàng"}
-                    </span>
+                            ? "Đang bán"
+                            : "Hết hàng"}
+                      </span>
+                    )}
                   </td>
                   {/* CĂN GIỮA ĐỒNG BỘ CỘT THAO TÁC */}
                   <td className="p-4 text-center">

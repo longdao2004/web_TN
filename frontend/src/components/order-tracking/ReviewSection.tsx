@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { Star, MessageSquare, Loader2, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { toast } from 'sonner';
@@ -14,11 +15,12 @@ interface Product {
 }
 
 interface ReviewSectionProps {
+  orderId?: string;
   status: string;
   products?: Product[];
 }
 
-export const ReviewSection = ({ status, products = [] }: ReviewSectionProps) => {
+export const ReviewSection = ({ orderId, status, products = [] }: ReviewSectionProps) => {
   // Chỉ hiển thị đánh giá khi đơn hàng đã giao (COMPLETED)
   if (status !== 'COMPLETED') return null;
   if (!products.length) return null;
@@ -32,19 +34,23 @@ export const ReviewSection = ({ status, products = [] }: ReviewSectionProps) => 
       
       <div className="space-y-6">
         {products.map((product) => (
-          <ProductReviewForm key={product.id} product={product} />
+          <ProductReviewForm key={product.id} orderId={orderId} product={product} />
         ))}
       </div>
     </div>
   );
 };
 
-const ProductReviewForm = ({ product }: { product: Product }) => {
+const ProductReviewForm = ({ orderId, product }: { orderId?: string; product: Product }) => {
+  const storageKey = orderId ? `agrimarket_reviewed_${orderId}_${product.id}` : null;
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [review, setReview] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(() => {
+    if (!storageKey || typeof window === 'undefined') return false;
+    return localStorage.getItem(storageKey) === '1';
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,10 +66,13 @@ const ProductReviewForm = ({ product }: { product: Product }) => {
         rating,
         comment: review
       });
+      if (storageKey && typeof window !== 'undefined') {
+        localStorage.setItem(storageKey, '1');
+      }
       setIsSubmitted(true);
       toast.success(`Đánh giá ${product.name} thành công!`);
-    } catch (error) {
-      toast.error('Lỗi khi gửi đánh giá. Vui lòng thử lại.');
+    } catch (error: any) {
+      toast.error(error?.message || 'Lỗi khi gửi đánh giá. Vui lòng thử lại.');
     } finally {
       setIsSubmitting(false);
     }
@@ -71,14 +80,24 @@ const ProductReviewForm = ({ product }: { product: Product }) => {
 
   if (isSubmitted) {
     return (
-      <div className="bg-emerald-50 rounded-xl p-4 border border-emerald-100 flex items-center gap-4">
-        <div className="w-10 h-10 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center shrink-0">
-          <CheckCircle2 className="w-6 h-6" />
+      <div className="bg-emerald-50 rounded-xl p-4 border border-emerald-100 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="w-10 h-10 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-emerald-800">Đã đánh giá {product.name}</h3>
+            <p className="text-xs text-emerald-600 mt-0.5">
+              Cảm ơn bạn đã chia sẻ trải nghiệm về đơn hàng này.
+            </p>
+          </div>
         </div>
-        <div>
-          <h3 className="text-sm font-bold text-emerald-800">Đã đánh giá {product.name}</h3>
-          <p className="text-xs text-emerald-600 mt-0.5">Bạn có thể xem lại trong Tài khoản {'>'} Đánh giá của tôi.</p>
-        </div>
+        <Link
+          href="/tai-khoan/danh-gia"
+          className="text-xs font-semibold text-emerald-700 hover:underline shrink-0"
+        >
+          Xem đánh giá của tôi →
+        </Link>
       </div>
     );
   }

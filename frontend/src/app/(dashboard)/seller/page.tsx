@@ -14,6 +14,8 @@ import {
   TrendingUp,
   CheckCircle2,
   Download,
+  Percent,
+  Wallet,
 } from "lucide-react";
 import { statisticService } from "@/services/statistic.service";
 import { storeService } from "@/services/store.service";
@@ -117,7 +119,10 @@ function exportOrdersCSV(data: any) {
       "Tên khách hàng",
       "Số điện thoại",
       "Số món",
-      "Tổng tiền (VNĐ)",
+      "Tiền sản phẩm (VNĐ)",
+      "Phí vận chuyển GHN (VNĐ)",
+      "Phí sàn 5% (VNĐ)",
+      "Thực nhận Shop (VNĐ)",
       "Thanh toán",
       "Trạng thái",
     ];
@@ -129,6 +134,9 @@ function exportOrdersCSV(data: any) {
       `"${o.phone}"`,
       o.itemsCount,
       o.totalAmount,
+      o.shippingFee ?? 0,
+      o.platformFee ?? 0,
+      o.netAmount ?? o.totalAmount,
       `"${o.paymentMethod}"`,
       `"${STATUS_MAP[o.status] || o.status}"`,
     ]);
@@ -710,6 +718,21 @@ export default function SellerDashboardPage() {
   const {
     storeName = "Cửa hàng nông sản",
     totalRevenue = 0,
+    grossProductRevenue = 0,
+    netRevenue = totalRevenue,
+    platformFeeRate = 0.05,
+    platformFeeAmount = 0,
+    shippingSummary = {
+      totalShippingFee: 0,
+      codShippingFee: 0,
+      onlineShippingFee: 0,
+    },
+    paymentSplit = {
+      codOrders: 0,
+      codRevenue: 0,
+      onlineOrders: 0,
+      onlineRevenue: 0,
+    },
     totalOrders = 0,
     pendingOrders = 0,
     actionRequiredBatchesCount = 0,
@@ -719,6 +742,7 @@ export default function SellerDashboardPage() {
     alerts = { expiringSoon: [], lowStock: [], expired: [] },
     revenueChart7Days = [],
   } = data || {};
+  const feePercentLabel = Math.round(platformFeeRate * 100);
 
   // Doanh thu lớn nhất trong 7 ngày để tính chiều cao tỷ lệ % cho cột biểu đồ
   const maxDayRevenue = Math.max(
@@ -805,7 +829,6 @@ export default function SellerDashboardPage() {
             <ExportDropdown
               label="Xuất Đơn hàng"
               variant="emerald"
-              onExportCSV={() => exportOrdersCSV(data)}
               onExportWord={handleExportOrdersWord}
               title="Xuất danh sách đơn hàng đối soát theo kỳ chọn (hỗ trợ Excel và Word)"
             />
@@ -816,7 +839,6 @@ export default function SellerDashboardPage() {
               variant="outline"
               icon={<Package className="w-3.5 h-3.5 text-emerald-600" />}
               isLoading={isExportingProducts}
-              onExportCSV={handleExportProducts}
               onExportWord={handleExportProductsWord}
               title="Xuất toàn bộ danh mục sản phẩm, giá bán, tồn kho và chứng nhận (hỗ trợ Excel và Word)"
             />
@@ -829,9 +851,9 @@ export default function SellerDashboardPage() {
       {/* ============================================================ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <StatCard
-          label="Doanh thu thực tế"
-          value={fmt(totalRevenue)}
-          sub="Từ các đơn hoàn thành"
+          label="Doanh thu thực nhận"
+          value={fmt(netRevenue)}
+          sub={`Sau khi trừ ${feePercentLabel}% phí sàn (không gồm ship)`}
           icon={DollarSign}
           iconCls="bg-emerald-50 text-emerald-600"
         />
@@ -869,6 +891,76 @@ export default function SellerDashboardPage() {
           icon={AlertTriangle}
           iconCls="bg-rose-50 text-rose-600"
         />
+      </div>
+
+      {/* ============================================================ */}
+      {/* 2B. ĐỐI SOÁT TÀI CHÍNH CỬA HÀNG (TIỀN HÀNG - SHIP - PHÍ SÀN) */}
+      {/* ============================================================ */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="bg-white p-5 rounded-2xl border border-emerald-100 shadow-sm flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+              Tiền sản phẩm (Tổng doanh số)
+            </p>
+            <p className="text-2xl font-bold text-gray-900 mt-1">
+              {fmt(grossProductRevenue)}
+            </p>
+            <p className="text-xs text-gray-500 mt-1.5">
+              VNPay: <span className="font-semibold text-emerald-700">{fmt(paymentSplit.onlineRevenue)}</span> • COD:{" "}
+              <span className="font-semibold text-gray-700">{fmt(paymentSplit.codRevenue)}</span>
+            </p>
+          </div>
+          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <Wallet className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-sky-100 shadow-sm flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+              Tiền vận chuyển (GHN)
+            </p>
+            <p className="text-2xl font-bold text-sky-700 mt-1">
+              {fmt(shippingSummary.totalShippingFee)}
+            </p>
+            <p className="text-xs text-gray-500 mt-1.5">
+              VNPay (Sàn chuyển GHN):{" "}
+              <span className="font-semibold text-sky-700">
+                {fmt(shippingSummary.onlineShippingFee)}
+              </span>{" "}
+              • COD (GHN tự thu):{" "}
+              <span className="font-semibold text-gray-700">
+                {fmt(shippingSummary.codShippingFee)}
+              </span>
+            </p>
+            <p className="text-[11px] text-gray-400 mt-0.5">
+              Phí giao hàng khách trả cho GHN (không tính vào doanh thu shop)
+            </p>
+          </div>
+          <div className="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+            <Truck className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-violet-100 shadow-sm flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+              Phí chiết khấu Website ({feePercentLabel}%)
+            </p>
+            <p className="text-2xl font-bold text-violet-700 mt-1">
+              {fmt(platformFeeAmount)}
+            </p>
+            <p className="text-xs text-gray-500 mt-1.5">
+              Trích {feePercentLabel}% trên tiền sản phẩm các đơn hoàn thành
+            </p>
+            <p className="text-[11px] text-gray-400 mt-0.5">
+              Thực nhận = {fmt(grossProductRevenue)} − {fmt(platformFeeAmount)}
+            </p>
+          </div>
+          <div className="w-11 h-11 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
+            <Percent className="w-5 h-5" />
+          </div>
+        </div>
       </div>
 
       {/* ============================================================ */}
@@ -911,7 +1003,6 @@ export default function SellerDashboardPage() {
                 variant="rose"
                 icon={<AlertTriangle className="w-3.5 h-3.5 text-rose-600" />}
                 isLoading={isExportingBatches}
-                onExportCSV={handleExportBatches}
                 onExportWord={handleExportBatchesWord}
                 title="Xuất biên bản kiểm kê kho và cảnh báo hao hụt theo chuẩn FEFO (hỗ trợ Excel và Word)"
               />
@@ -971,10 +1062,10 @@ export default function SellerDashboardPage() {
       {/* 4. BIỂU ĐỒ DOANH THU 7 NGÀY GẦN NHẤT                         */}
       {/* ============================================================ */}
       <Section
-        title="Biểu đồ Doanh thu"
+        title="Biểu đồ Doanh thu Thực nhận"
         icon={TrendingUp}
         iconCls="text-emerald-600"
-        desc="Doanh thu thực tế theo từng ngày của các đơn hàng đã hoàn tất"
+        desc={`Doanh thu thực nhận theo từng ngày của các đơn hoàn thành (đã trừ ${feePercentLabel}% phí sàn, không tính phí ship)`}
         right={
           <div className="text-xs text-gray-500 font-medium">
             Cao nhất:{" "}

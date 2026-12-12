@@ -38,7 +38,7 @@ export default function CartPage() {
   const [deleteItemId, setDeleteItemId] = useState<string | null>(null);
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
 
-  // 🟢 Tự động khởi tạo khi tải giỏ hàng: Chọn tất cả các món chưa hết hạn
+  // Tự động khởi tạo khi tải giỏ hàng: Chọn tất cả các món chưa hết hạn
   useEffect(() => {
     if (items.length > 0) {
       setSelectedItemIds((prev) => {
@@ -57,13 +57,13 @@ export default function CartPage() {
     }
   }, [items]);
 
-  // 🟢 Lọc danh sách các sản phẩm đang được chọn
+  // Lọc danh sách các sản phẩm đang được chọn
   const selectedItems = useMemo(
     () => items.filter((item) => selectedItemIds.includes(item.id)),
     [items, selectedItemIds]
   );
 
-  // 🟢 Lấy danh sách tên các gian hàng đang được chọn để hiển thị ở tóm tắt đơn hàng
+  // Lấy danh sách tên các gian hàng đang được chọn để hiển thị ở tóm tắt đơn hàng
   const selectedStoreNames = useMemo(() => {
     const names = new Set<string>();
     for (const item of selectedItems) {
@@ -78,7 +78,7 @@ export default function CartPage() {
     return `${selectedStoreNames.length} gian hàng (${selectedStoreNames.join(", ")})`;
   }, [selectedStoreNames]);
 
-  // 🟢 Xử lý khi người dùng tích chọn / bỏ chọn từng sản phẩm (Hỗ trợ chọn nhiều gian hàng cùng lúc)
+  // Xử lý khi người dùng tích chọn / bỏ chọn từng sản phẩm (Hỗ trợ chọn nhiều gian hàng cùng lúc)
   const handleSelectItem = (id: string, selected: boolean) => {
     const targetItem = items.find((i) => i.id === id);
     if (!targetItem) return;
@@ -97,7 +97,7 @@ export default function CartPage() {
     }
   };
 
-  // 🟢 Xử lý chọn hoặc bỏ chọn toàn bộ sản phẩm của một gian hàng cụ thể
+  // Xử lý chọn hoặc bỏ chọn toàn bộ sản phẩm của một gian hàng cụ thể
   const handleSelectStore = (storeKey: string, selected: boolean) => {
     const storeActiveItems = items.filter(
       (i) => (i.store?.id || i.store?.name) === storeKey && !i.isExpired
@@ -115,7 +115,7 @@ export default function CartPage() {
     }
   };
 
-  // 🟢 Mua nhanh toàn bộ sản phẩm khả dụng của một gian hàng cụ thể
+  // Mua nhanh toàn bộ sản phẩm khả dụng của một gian hàng cụ thể
   const handleCheckoutStore = (storeKey: string) => {
     const storeActiveItems = items.filter(
       (i) => (i.store?.id || i.store?.name) === storeKey && !i.isExpired
@@ -131,7 +131,7 @@ export default function CartPage() {
     router.push(`/thanh-toan?items=${ids.join(",")}`);
   };
 
-  // 🟢 Xử lý khi người dùng bấm "Chọn tất cả" sản phẩm của tất cả các gian hàng
+  // Xử lý khi người dùng bấm "Chọn tất cả" sản phẩm của tất cả các gian hàng
   const handleSelectAll = (selected: boolean) => {
     if (selected) {
       // Chỉ xét các món chưa hết hạn
@@ -162,7 +162,7 @@ export default function CartPage() {
     }
   };
 
-  // 🟢 Tính toán dữ liệu giỏ hàng đồng bộ CHỈ CHO CÁC SẢN PHẨM ĐƯỢC CHỌN (Hỗ trợ Đa gian hàng)
+  // Tính toán dữ liệu giỏ hàng đồng bộ CHỈ CHO CÁC SẢN PHẨM ĐƯỢC CHỌN (Hỗ trợ Đa gian hàng)
   const summaryData = useMemo<CartSummaryData>(() => {
     if (selectedItems.length === 0) {
       return { subTotal: 0, discount: 0, shippingFee: 0, tax: 0, total: 0 };
@@ -174,18 +174,13 @@ export default function CartPage() {
     );
 
     const discount = 0; // Đã bỏ mục mã khuyến mãi
-    // Đếm số lượng gian hàng có sản phẩm được chọn (Mỗi gian hàng có chuyến vận chuyển riêng biệt)
-    const uniqueStoreCount = new Set(
-      selectedItems.map((i) => i.store?.id || i.store?.name)
-    ).size;
-    const baseShippingPrice = SHIPPING_METHODS[0]?.price || 25000;
-    // Miễn phí vận chuyển nếu đơn > 500.000đ, ngược lại tính theo số lượng gian hàng
-    const shippingFee =
-      subTotal > 500000 || subTotal === 0 ? 0 : baseShippingPrice * uniqueStoreCount;
+    // Chuẩn nghiệp vụ TMĐT (giống Shopee): Ở trang Giỏ hàng chưa chọn địa chỉ & phương thức giao hàng
+    // nên không tạm tính phí ship cứng (tránh lệch giá khi sang trang Thanh toán gọi API GHN thực tế)
+    const shippingFee = 0;
 
     // Chính sách hỗ trợ: Nông sản sạch được miễn thuế VAT (0%), đồng bộ với trang thanh toán
     const tax = 0;
-    const total = subTotal + shippingFee;
+    const total = subTotal;
 
     return { subTotal, discount, shippingFee, tax, total };
   }, [selectedItems]);
@@ -194,7 +189,7 @@ export default function CartPage() {
     return items.find((i) => i.id === deleteItemId)?.name;
   }, [deleteItemId, items]);
 
-  // 🟢 Xử lý chuyển sang trang thanh toán: Truyền danh sách ID các món được chọn (Cho phép nhiều gian hàng)
+  // Xử lý chuyển sang trang thanh toán: Truyền danh sách ID các món được chọn (Cho phép nhiều gian hàng)
   const handleProceedToCheckout = () => {
     if (selectedItemIds.length === 0) {
       toast.warning("Vui lòng chọn ít nhất 1 sản phẩm để tiến hành thanh toán!");

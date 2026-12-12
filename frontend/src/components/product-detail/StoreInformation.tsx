@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Store as StoreIcon, Star, Package, MessageCircle } from "lucide-react";
 import { Store } from "@/types/product-detail";
 import { Button, Avatar } from "@/components/ui";
+import { TrustedStoreBadge } from "@/components/ui/TrustedStoreBadge";
 
 interface StoreInformationProps {
   store: Store;
@@ -15,7 +16,10 @@ export const StoreInformation = ({ store }: StoreInformationProps) => {
       <div className="flex items-center gap-4 w-full sm:w-1/3 shrink-0">
         <Avatar src={store.logo} fallback={store.name.charAt(0)} size="lg" />
         <div>
-          <h3 className="font-bold text-gray-900">{store.name}</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-bold text-gray-900">{store.name}</h3>
+            {store.isTrusted && <TrustedStoreBadge />}
+          </div>
           <div className="text-xs text-gray-500 mt-1 line-clamp-1">
             {store.address}
           </div>

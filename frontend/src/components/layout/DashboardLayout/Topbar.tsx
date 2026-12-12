@@ -69,7 +69,8 @@ export const Topbar = ({ onToggleSidebar, title, breadcrumb }: TopbarProps) => {
         label: "Xem gian hàng của tôi",
         onClick: () => router.push(storeId ? `/cua-hang/${storeId}` : "/cua-hang"),
       },
-      { divider: true, label: "" },
+      //{ divider: true, label: "" },
+      /*
       { 
         label: "Hồ sơ cá nhân", 
         onClick: () => router.push("/tai-khoan/ho-so") 
@@ -78,6 +79,7 @@ export const Topbar = ({ onToggleSidebar, title, breadcrumb }: TopbarProps) => {
         label: "Cài đặt Cửa hàng", 
         onClick: () => router.push("/seller/settings") 
       },
+      */
       { divider: true, label: "" },
       { label: "Đăng xuất", danger: true, onClick: handleLogout }, 
     ];

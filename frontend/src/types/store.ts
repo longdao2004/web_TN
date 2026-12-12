@@ -12,6 +12,22 @@ export interface Store {
   reviewsCount: number;
   joinDate?: string;
   isFeatured?: boolean;
+  // Tự động xét duyệt danh hiệu "Cửa hàng uy tín" từ dữ liệu vận hành & chứng nhận thật
+  isTrusted?: boolean;
+  trustMetrics?: {
+    completedOrders: number;
+    sellerCancelledOrders: number;
+    sellerCancelRate: number;
+    rating: number;
+    reviewsCount: number;
+    validCertificatesCount: number;
+    checks: {
+      ordersPassed: boolean;
+      ratingPassed: boolean;
+      cancelRatePassed: boolean;
+      certificatesPassed: boolean;
+    };
+  };
   phone?: string;
   email?: string;
   website?: string;

@@ -63,11 +63,23 @@ export default function AdminOrdersPage() {
     fetchOrders();
   }, []);
 
-  // 2. Thống kê KPI nhanh cho Admin
+  // 2. Thống kê KPI nhanh cho Admin (chỉ tính tiền sản phẩm, không gộp phí ship)
   const totalOrdersCount = orders.length;
   const totalRevenue = orders
     .filter((o) => o.status === "COMPLETED")
-    .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+    .reduce((sum, o) => {
+      const itemsSum = (o.items || []).reduce(
+        (s: number, it: any) =>
+          s + (it.quantity || 0) * (it.priceAtPurchase || 0),
+        0,
+      );
+      const productAmount =
+        itemsSum > 0
+          ? itemsSum
+          : Math.max(0, (o.totalAmount || 0) - (o.shippingFee || 0));
+      return sum + productAmount;
+    }, 0);
+  const platformCommission = Math.round(totalRevenue * 0.05);
   const inDeliveryCount = orders.filter(
     (o) => o.status === "PACKING" || o.status === "SHIPPING"
   ).length;
@@ -207,12 +219,14 @@ export default function AdminOrdersPage() {
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-              Doanh số sàn thực tế
+              Doanh số sản phẩm toàn sàn
             </p>
             <p className="text-2xl font-bold text-emerald-600 mt-1">
               {totalRevenue.toLocaleString("vi-VN")}đ
             </p>
-            <p className="text-xs text-gray-400 mt-0.5">Từ các đơn hoàn thành</p>
+            <p className="text-xs text-violet-600 font-medium mt-0.5">
+              Hoa hồng sàn (5%): {platformCommission.toLocaleString("vi-VN")}đ
+            </p>
           </div>
           <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
             <DollarSign className="w-6 h-6" />
@@ -544,6 +558,15 @@ export default function AdminOrdersPage() {
                         : "Chưa thanh toán"}
                     </span>
                   </p>
+                  {selectedOrder.trackingCode && (
+                    <p className="text-emerald-700 font-medium flex items-center gap-1.5 pt-0.5">
+                      <Truck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      Mã vận đơn GHN:{" "}
+                      <span className="font-mono font-bold bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                        {selectedOrder.trackingCode}
+                      </span>
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -703,9 +726,7 @@ export default function AdminOrdersPage() {
                       onChange={(e) => setCancelReason(e.target.value)}
                       className="flex-1 px-3 py-2 text-xs bg-white border border-amber-300 rounded-xl outline-none text-gray-800 font-medium"
                     >
-                      <option value="Khách hàng gọi Hotline khiếu nại yêu cầu hủy đơn">
-                        Khách hàng gọi Hotline khiếu nại yêu cầu hủy đơn
-                      </option>
+                      
                       <option value="Chủ shop quá hạn 24h không xác nhận và đóng gói">
                         Chủ shop quá hạn không xác nhận / đóng gói
                       </option>

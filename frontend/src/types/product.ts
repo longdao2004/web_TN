@@ -41,6 +41,9 @@ export interface Product {
   unit: string;
   isNewBatch?: boolean;
   badges?: string[];
+  // Tổng số lượng đã bán tích lũy của sản phẩm (cả lô cũ & lô mới - dùng cho Người bán/thống kê)
   soldCount?: number;
+  // Số lượng đã bán riêng của lô hàng mới nhất (dùng hiển thị phía Người mua)
+  latestBatchSoldCount?: number;
   logisticsTier?: 'ULTRA_FRESH' | 'CHILLED' | 'DRY_STABLE';
 }

@@ -57,7 +57,7 @@ function ProductListContent() {
     fetchProducts();
   }, [searchParams]);
 
-  // 🟢 TÍNH TOÁN PHÂN TRANG: Cắt đúng 12 sản phẩm cho trang hiện tại
+  // TÍNH TOÁN PHÂN TRANG: Cắt đúng 12 sản phẩm cho trang hiện tại
   const totalPages = Math.ceil(products.length / ITEMS_PER_PAGE) || 1;
   const paginatedProducts = useMemo(() => {
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -137,7 +137,7 @@ function ProductListContent() {
                   onOpenMobileFilter={() => setIsMobileFilterOpen(true)}
                 />
 
-                {/* 🟢 Hiển thị danh sách sản phẩm của trang hiện tại */}
+                {/* Hiển thị danh sách sản phẩm của trang hiện tại */}
                 <ProductGrid products={paginatedProducts} />
 
                 {/* Thanh chuyển trang */}

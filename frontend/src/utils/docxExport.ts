@@ -13,7 +13,7 @@ import {
 } from "docx";
 import { formatOrderCode, formatBatchCode, formatProductCode } from "./order";
 
-// 🟢 Hàm phụ trợ: Tải file Blob về máy người dùng
+//  Hàm phụ trợ: Tải file Blob về máy người dùng
 export const saveDocxBlob = async (doc: Document, filename: string) => {
   const blob = await Packer.toBlob(doc);
   const url = window.URL.createObjectURL(blob);
@@ -186,42 +186,72 @@ export const exportOrdersDocx = async (orders: any[], storeName: string) => {
   const today = new Date();
   const dateStr = `Ngày ${today.getDate()} tháng ${today.getMonth() + 1} năm ${today.getFullYear()}`;
 
+  const statusMap: Record<string, string> = {
+    PENDING: "Chờ xác nhận",
+    PACKING: "Đang đóng gói",
+    SHIPPING: "Đang giao hàng",
+    COMPLETED: "Hoàn thành",
+    CANCELLED: "Đã hủy",
+  };
+
   const tableRows = [
     new TableRow({
       children: [
-        createTableCell("STT", true, "F3F4F6", 6),
-        createTableCell("Mã đơn hàng", true, "F3F4F6", 20),
-        createTableCell("Ngày đặt", true, "F3F4F6", 14),
-        createTableCell("Người nhận", true, "F3F4F6", 20),
-        createTableCell("Số ĐT", true, "F3F4F6", 14),
-        createTableCell("Tổng tiền", true, "F3F4F6", 14),
-        createTableCell("Trạng thái", true, "F3F4F6", 12),
+        createTableCell("STT", true, "F3F4F6", 5, AlignmentType.CENTER),
+        createTableCell("Mã đơn", true, "F3F4F6", 15, AlignmentType.CENTER),
+        createTableCell("Ngày đặt", true, "F3F4F6", 11, AlignmentType.CENTER),
+        createTableCell("Người nhận", true, "F3F4F6", 15),
+        createTableCell("Tiền SP", true, "F3F4F6", 12, AlignmentType.RIGHT),
+        createTableCell("Phí ship", true, "F3F4F6", 10, AlignmentType.RIGHT),
+        createTableCell("Phí sàn 5%", true, "F3F4F6", 10, AlignmentType.RIGHT),
+        createTableCell("Thực nhận", true, "F3F4F6", 12, AlignmentType.RIGHT),
+        createTableCell("Trạng thái", true, "F3F4F6", 10, AlignmentType.CENTER),
       ],
     }),
     ...orders.map((o, idx) => {
-      const statusMap: Record<string, string> = {
-        PENDING: "Chờ xác nhận",
-        PACKING: "Đang đóng gói",
-        SHIPPING: "Đang giao hàng",
-        COMPLETED: "Hoàn thành",
-        CANCELLED: "Đã hủy",
-      };
+      const productAmt = Number(o.totalAmount || 0);
+      const shipFee = Number(o.shippingFee || 0);
+      const isCompleted = o.status === "COMPLETED";
+      const isCancelled = o.status === "CANCELLED";
+      const platformFee = isCompleted
+        ? o.platformFee !== undefined
+          ? Number(o.platformFee)
+          : Math.round(productAmt * 0.05)
+        : 0;
+      // Chỉ đơn HOÀN THÀNH mới có doanh thu thực nhận; đơn hủy = 0đ, đơn đang giao/đóng gói = Chờ quyết toán
+      const netText = isCompleted
+        ? `${(productAmt - platformFee).toLocaleString("vi-VN")}đ`
+        : isCancelled
+          ? "0đ"
+          : "Chờ quyết toán";
       const statusText = statusMap[o.status] || o.status || "Chờ xử lý";
+
       return new TableRow({
         children: [
-          createTableCell((idx + 1).toString(), false, undefined, 6, AlignmentType.CENTER),
-          createTableCell(formatOrderCode(o.id, o.createdAt), false, undefined, 20, AlignmentType.CENTER),
-          createTableCell(new Date(o.createdAt).toLocaleDateString("vi-VN"), false, undefined, 14, AlignmentType.CENTER),
-          createTableCell(o.customerName || o.shippingAddress?.fullName || o.user?.fullName || "Khách mua lẻ", false, undefined, 20),
-          createTableCell(o.phone || o.shippingAddress?.phone || o.user?.phone || "-", false, undefined, 14, AlignmentType.CENTER),
-          createTableCell(`${Number(o.totalAmount || 0).toLocaleString("vi-VN")}đ`, false, undefined, 14, AlignmentType.RIGHT),
-          createTableCell(statusText, false, undefined, 12, AlignmentType.CENTER),
+          createTableCell(String(idx + 1), false, undefined, 5, AlignmentType.CENTER),
+          createTableCell(formatOrderCode(o.id, o.createdAt), false, undefined, 15, AlignmentType.CENTER),
+          createTableCell(new Date(o.createdAt).toLocaleDateString("vi-VN"), false, undefined, 11, AlignmentType.CENTER),
+          createTableCell(o.customerName || o.user?.fullName || "Khách mua lẻ", false, undefined, 15),
+          createTableCell(`${productAmt.toLocaleString("vi-VN")}đ`, false, undefined, 12, AlignmentType.RIGHT),
+          createTableCell(`${shipFee.toLocaleString("vi-VN")}đ`, false, undefined, 10, AlignmentType.RIGHT),
+          createTableCell(`${platformFee.toLocaleString("vi-VN")}đ`, false, undefined, 10, AlignmentType.RIGHT),
+          createTableCell(netText, false, undefined, 12, AlignmentType.RIGHT),
+          createTableCell(statusText, false, undefined, 10, AlignmentType.CENTER),
         ],
       });
     }),
   ];
 
-  const totalSum = orders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+  // Chỉ tổng hợp tài chính từ các đơn HOÀN THÀNH để khớp 100% với Dashboard Người bán
+  const completedOrders = orders.filter((o) => o.status === "COMPLETED");
+  const totalProduct = completedOrders.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+  const totalShip = completedOrders.reduce((s, o) => s + Number(o.shippingFee || 0), 0);
+  const onlineShip = completedOrders
+    .filter((o) => o.paymentMethod === "VNPAY" || o.paymentMethod === "MOMO")
+    .reduce((s, o) => s + Number(o.shippingFee || 0), 0);
+  const codShip = totalShip - onlineShip;
+  const totalFee = Math.round(totalProduct * 0.05);
+  const totalNet = totalProduct - totalFee;
 
   const doc = new Document({
     sections: [
@@ -229,24 +259,65 @@ export const exportOrdersDocx = async (orders: any[], storeName: string) => {
         children: [
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            children: [new TextRun({ text: "BẢNG KÊ CHI TIẾT ĐƠN HÀNG NÔNG SẢN", bold: true, size: 28, color: "15803D" })],
+            children: [
+              new TextRun({
+                text: "BẢNG KÊ ĐỐI SOÁT ĐƠN HÀNG & DOANH THU NÔNG SẢN",
+                bold: true,
+                size: 28,
+                color: "15803D",
+              }),
+            ],
           }),
           new Paragraph({
             alignment: AlignmentType.CENTER,
             spacing: { after: 200 },
-            children: [new TextRun({ text: `Gian hàng: ${storeName} — Xuất ngày: ${dateStr}`, italics: true, size: 20 })],
+            children: [
+              new TextRun({
+                text: `Gian hàng: ${storeName} — Xuất ngày: ${dateStr}`,
+                italics: true,
+                size: 20,
+              }),
+            ],
           }),
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
             rows: tableRows,
           }),
           new Paragraph({
-            spacing: { before: 200, after: 300 },
+            spacing: { before: 200 },
             children: [
-              new TextRun({ text: `• Tổng số đơn hàng: `, bold: true }),
-              new TextRun({ text: `${orders.length} đơn | ` }),
-              new TextRun({ text: `Tổng giá trị: `, bold: true, color: "15803D" }),
-              new TextRun({ text: `${totalSum.toLocaleString("vi-VN")} VNĐ`, bold: true, color: "15803D" }),
+              new TextRun({ text: `• Tổng số đơn trong kỳ: `, bold: true }),
+              new TextRun({ text: `${orders.length} đơn (${completedOrders.length} đơn hoàn thành)` }),
+            ],
+          }),
+          new Paragraph({
+            children: [
+              new TextRun({ text: `• Tổng tiền sản phẩm (đơn hoàn thành): `, bold: true }),
+              new TextRun({ text: `${totalProduct.toLocaleString("vi-VN")} VNĐ` }),
+            ],
+          }),
+          new Paragraph({
+            children: [
+              new TextRun({
+                text: `• Tổng phí vận chuyển GHN (khách trả, không tính vào doanh thu shop): `,
+                bold: true,
+              }),
+              new TextRun({
+                text: `${totalShip.toLocaleString("vi-VN")} VNĐ (VNPay - Sàn chuyển GHN: ${onlineShip.toLocaleString("vi-VN")} VNĐ | COD - GHN tự thu: ${codShip.toLocaleString("vi-VN")} VNĐ)`,
+              }),
+            ],
+          }),
+          new Paragraph({
+            children: [
+              new TextRun({ text: `• Phí chiết khấu sàn AgriMarket (5%): `, bold: true }),
+              new TextRun({ text: `${totalFee.toLocaleString("vi-VN")} VNĐ` }),
+            ],
+          }),
+          new Paragraph({
+            spacing: { after: 300 },
+            children: [
+              new TextRun({ text: `• DOANH THU THỰC NHẬN VỀ CỬA HÀNG: `, bold: true, color: "15803D" }),
+              new TextRun({ text: `${totalNet.toLocaleString("vi-VN")} VNĐ`, bold: true, color: "15803D" }),
             ],
           }),
         ],
@@ -270,7 +341,7 @@ export const exportProductsDocx = async (products: any[], storeName: string) => 
       children: [
         createTableCell("STT", true, "F3F4F6", 6),
         createTableCell("Tên nông sản", true, "F3F4F6", 26),
-        createTableCell("Mã SKU", true, "F3F4F6", 16),
+        createTableCell("Mã SP", true, "F3F4F6", 16),
         createTableCell("Danh mục", true, "F3F4F6", 16),
         createTableCell("Giá niêm yết", true, "F3F4F6", 14),
         createTableCell("Tồn kho", true, "F3F4F6", 10),
@@ -278,7 +349,17 @@ export const exportProductsDocx = async (products: any[], storeName: string) => 
       ],
     }),
     ...products.map((p, idx) => {
-      const statusText = p.isExpired ? "Hết hạn SD" : p.stock > 0 ? "Đang bán" : "Hết hàng";
+      // Ưu tiên hiển thị trạng thái kiểm duyệt đồng bộ với giao diện Quản lý Sản phẩm
+      const statusText =
+        p.moderationStatus === "PENDING"
+          ? "Chờ duyệt"
+          : p.moderationStatus === "REJECTED"
+            ? "Bị từ chối"
+            : p.isExpired
+              ? "Hết hạn SD"
+              : p.stock > 0
+                ? "Đang bán"
+                : "Hết hàng";
       return new TableRow({
         children: [
           createTableCell((idx + 1).toString(), false, undefined, 6, AlignmentType.CENTER),

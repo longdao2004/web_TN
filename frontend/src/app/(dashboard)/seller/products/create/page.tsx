@@ -47,10 +47,14 @@ export default function CreateProductPage() {
   const [imagePreview, setImagePreview] = useState<string>("");
 
   // ----------------------------------------
-  // State Chứng nhận tinh gọn (Chỉ gồm Loại & Cơ quan cấp)
+  // State Chứng nhận (Đồng bộ đầy đủ 100% với trang Quản lý Chứng nhận)
   // ----------------------------------------
   const [certificateType, setCertificateType] = useState<string>(""); // Rỗng = Không có chứng nhận
   const [certificateIssuer, setCertificateIssuer] = useState<string>("");
+  const [certificateIssueDate, setCertificateIssueDate] = useState<string>("");
+  const [certificateExpiryDate, setCertificateExpiryDate] = useState<string>("");
+  const [certificateImageFile, setCertificateImageFile] = useState<File | null>(null);
+  const [certificateImagePreview, setCertificateImagePreview] = useState<string>("");
 
   // ----------------------------------------
   // State quản lý hệ thống (Store ID, Danh mục, Trạng thái lưu)
@@ -140,6 +144,26 @@ export default function CreateProductPage() {
       toast.error("Vui lòng chọn ít nhất 1 ảnh đại diện cho sản phẩm!");
       return false;
     }
+    // Nếu có chọn loại chứng nhận -> bắt buộc nhập đủ Cơ quan cấp, Ngày cấp và Ngày hết hạn hợp lệ
+    if (certificateType) {
+      if (!certificateIssuer.trim()) {
+        toast.error("Vui lòng nhập cơ quan cấp chứng nhận!");
+        return false;
+      }
+      if (!certificateIssueDate || !certificateExpiryDate) {
+        toast.error("Vui lòng chọn đầy đủ ngày cấp và ngày hết hạn của chứng nhận!");
+        return false;
+      }
+      if (new Date(certificateExpiryDate) <= new Date(certificateIssueDate)) {
+        toast.error("Ngày hết hạn chứng nhận phải lớn hơn ngày cấp!");
+        return false;
+      }
+      // Bắt buộc tải ảnh giấy chứng nhận thật khi shop khai báo chứng nhận cho sản phẩm mới
+      if (!certificateImageFile) {
+        toast.error("Vui lòng tải lên ảnh chụp/scan giấy chứng nhận!");
+        return false;
+      }
+    }
     return true;
   };
 
@@ -171,24 +195,35 @@ export default function CreateProductPage() {
       // Gọi API tạo sản phẩm
       const newProduct = await productService.createProduct(payload);
 
-      // BƯỚC 2: NẾU CÓ CHỌN CHỨNG NHẬN, TỰ ĐỘNG TẠO VÀ GẮN LUÔN
+      // BƯỚC 2: NẾU CÓ CHỌN CHỨNG NHẬN, TỰ ĐỘNG TẠO VÀ ĐỒNG BỘ ĐẦY ĐỦ THÔNG TIN SANG QUẢN LÝ CHỨNG NHẬN
       if (certificateType && newProduct?.id) {
         try {
-          await certificateService.createCertificate({
-            productId: newProduct.id,
-            name: certificateType,
-            issuer: certificateIssuer.trim() || "Cơ quan Quản lý Chất lượng Nông Lâm sản",
-            issueDate: new Date().toISOString(), // Tự động lấy ngày hiện tại
-            expiryDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(), // Mặc định hạn 1 năm
-            imageUrl: "https://res.cloudinary.com/demo/image/upload/v1312461204/sample.jpg",
-          });
+          const certFormData = new FormData();
+          certFormData.append("productId", newProduct.id);
+          certFormData.append("name", certificateType);
+          certFormData.append("issuer", certificateIssuer.trim());
+          certFormData.append(
+            "issueDate",
+            new Date(certificateIssueDate).toISOString(),
+          );
+          certFormData.append(
+            "expiryDate",
+            new Date(certificateExpiryDate).toISOString(),
+          );
+          if (certificateImageFile) {
+            certFormData.append("image", certificateImageFile);
+          }
+
+          await certificateService.createCertificate(certFormData);
         } catch (certError: any) {
           console.error("Cảnh báo đính kèm chứng nhận:", certError);
           toast.warning("Đã tạo sản phẩm, nhưng chưa lưu được chứng nhận: " + (certError?.message || "Vui lòng thêm lại ở mục Chứng nhận"));
         }
       }
 
-      toast.success("Tạo sản phẩm thành công!");
+      toast.success(
+        "Đã gửi sản phẩm thành công! Sản phẩm đang chờ Quản trị viên kiểm duyệt trước khi hiển thị.",
+      );
       router.push("/seller/products"); // Chuyển về danh sách sản phẩm
     } catch (error: any) {
       console.error("Lỗi khi tạo sản phẩm:", error);
@@ -439,7 +474,7 @@ export default function CreateProductPage() {
               {/* Cơ quan cấp */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Cơ quan / Tổ chức cấp
+                  Cơ quan / Tổ chức cấp {certificateType && <span className="text-red-500">*</span>}
                 </label>
                 <input
                   type="text"
@@ -450,12 +485,84 @@ export default function CreateProductPage() {
                   className="w-full px-4 py-2.5 text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition disabled:opacity-50 disabled:cursor-not-allowed"
                 />
               </div>
+
+              {/* Ngày cấp & Ngày hết hạn chứng nhận (đồng bộ 100% với trang Quản lý Chứng nhận) */}
+              {certificateType && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Ngày cấp chứng nhận <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      value={certificateIssueDate}
+                      onChange={(e) => setCertificateIssueDate(e.target.value)}
+                      className="w-full px-4 py-2.5 text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Ngày hết hạn chứng nhận <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      value={certificateExpiryDate}
+                      onChange={(e) => setCertificateExpiryDate(e.target.value)}
+                      className="w-full px-4 py-2.5 text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition"
+                    />
+                  </div>
+                </>
+              )}
+              {/* Tải ảnh chụp/scan giấy chứng nhận (hiện khi có chọn loại chứng nhận) */}
+              {certificateType && (
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Ảnh chụp / Scan giấy chứng nhận {certificateType}{" "}
+                    <span className="text-red-500">*</span>
+                  </label>
+                  <label className="flex items-center gap-4 p-3 border-2 border-dashed border-gray-200 rounded-xl bg-gray-50 hover:border-emerald-400 hover:bg-emerald-50/30 cursor-pointer transition">
+                    {certificateImagePreview ? (
+                      <img
+                        src={certificateImagePreview}
+                        alt="Ảnh giấy chứng nhận"
+                        className="w-20 h-20 rounded-lg object-cover border border-gray-200 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-14 h-14 rounded-lg bg-white border border-gray-200 flex items-center justify-center text-emerald-600 shrink-0">
+                        <UploadCloud className="w-6 h-6" />
+                      </div>
+                    )}
+                    <div className="text-xs text-gray-600">
+                      <p className="font-semibold text-gray-800">
+                        {certificateImageFile
+                          ? certificateImageFile.name
+                          : "Bấm để tải ảnh giấy chứng nhận (JPG, PNG)"}
+                      </p>
+                      <p className="text-gray-400 mt-0.5">
+                        Ảnh minh chứng giúp Quản trị viên xác thực nhanh khi kiểm duyệt sản phẩm.
+                      </p>
+                    </div>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) {
+                          setCertificateImageFile(f);
+                          setCertificateImagePreview(URL.createObjectURL(f));
+                        }
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              )}
             </div>
 
             {certificateType && (
-              <p className="text-xs text-emerald-600 mt-3 flex items-center gap-1.5 font-medium animate-in fade-in">
-                <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-600" />
-                Sản phẩm sẽ tự động hiển thị huy hiệu xác thực <strong>{certificateType}</strong> ngoài trang chủ.
+              <p className="text-xs text-amber-700 mt-3 flex items-center gap-1.5 font-medium animate-in fade-in">
+                <ShieldCheck className="w-4 h-4 shrink-0 text-amber-600" />
+                Chứng nhận <strong>{certificateType}</strong> sẽ được gửi kèm để Quản trị viên kiểm duyệt trước khi hiển thị huy hiệu xác thực.
               </p>
             )}
           </div>

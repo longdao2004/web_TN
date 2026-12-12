@@ -16,7 +16,7 @@ export const SearchPagination = ({
   query = "",
   sort = "newest",
 }: SearchPaginationProps) => {
-  // 🟢 TỰ ĐỘNG ẨN HOÀN TOÀN: Nếu tổng số trang chỉ có 1 trang (hoặc ít sản phẩm) thì không hiển thị phân trang ảo
+  // TỰ ĐỘNG ẨN HOÀN TOÀN: Nếu tổng số trang chỉ có 1 trang (hoặc ít sản phẩm) thì không hiển thị phân trang ảo
   if (totalPages <= 1) return null;
 
   // Tạo URL phân trang giữ nguyên từ khóa tìm kiếm và tiêu chí sắp xếp

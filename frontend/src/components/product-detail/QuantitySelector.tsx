@@ -6,7 +6,7 @@ interface QuantitySelectorProps {
   stock: number;
   quantity: number;
   onChange: (value: number) => void;
-  // 🟢 Bổ sung cờ vô hiệu hóa khi sản phẩm hết hàng hoặc hết hạn
+  // Bổ sung cờ vô hiệu hóa khi sản phẩm hết hàng hoặc hết hạn
   disabled?: boolean;
   isExpired?: boolean;
 }

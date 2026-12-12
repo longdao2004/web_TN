@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Store } from "@/types/store";
 import { Star, Package, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui";
+import { TrustedStoreBadge } from "@/components/ui/TrustedStoreBadge";
 import Image from "next/image";
 
 interface StoreCardProps {
@@ -23,6 +24,12 @@ export const StoreCard = ({ store }: StoreCardProps) => {
             height={500}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent"></div>
+          {/* Huy hiệu Cửa hàng uy tín góc trên bên phải Banner */}
+          {store.isTrusted && (
+            <div className="absolute top-3 right-3 z-10">
+              <TrustedStoreBadge />
+            </div>
+          )}
         </div>
 
         {/* Content */}

@@ -56,6 +56,8 @@ export const orderService = {
     phone: string;
     shippingFee?: number;
     storeShippingFees?: Record<string, number>;
+    toDistrictId?: number;
+    toWardCode?: string;
     productId?: string;
     quantity?: number;
     cartItemIds?: string[];
@@ -72,7 +74,7 @@ export const orderService = {
     return res.json();
   },
 
-  // 🟢 Tạo URL thanh toán VNPay hoặc xác nhận COD (Hỗ trợ danh sách đơn hàng con khi giỏ hàng có nhiều shop)
+  //Tạo URL thanh toán VNPay hoặc xác nhận COD (Hỗ trợ danh sách đơn hàng con khi giỏ hàng có nhiều shop)
   createPaymentUrl: async (data: {
     orderId: string;
     orderIds?: string[];

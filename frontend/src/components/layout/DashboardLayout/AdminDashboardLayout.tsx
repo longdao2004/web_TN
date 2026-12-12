@@ -7,6 +7,7 @@ import {
   Store,
   Tags,
   ShoppingBag,
+  ShieldCheck,
 } from "lucide-react";
 import { BaseDashboardLayout } from "./BaseDashboardLayout";
 
@@ -31,6 +32,12 @@ export const AdminDashboardLayout = ({ children }: { children: ReactNode }) => {
       href: "/admin/stores",
       icon: <Store className="h-5 w-5" />,
       isActive: pathname.startsWith("/admin/stores"),
+    },
+    {
+      label: "Kiểm duyệt Sản phẩm",
+      href: "/admin/products",
+      icon: <ShieldCheck className="h-5 w-5" />,
+      isActive: pathname.startsWith("/admin/products"),
     },
     {
       label: "Danh mục Nông sản",

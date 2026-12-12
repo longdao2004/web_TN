@@ -3,7 +3,7 @@ import {
   HeroSection,
   CategoriesSection,
   ProductTabsSection, 
-  StoresSection,
+  // StoresSection, // Tạm ẩn khối Cửa hàng tiêu biểu trên Trang chủ (xem đầy đủ tại trang /cua-hang)
   BuyingProcessSection,
   BenefitsSection,
   ReviewsSection,
@@ -22,7 +22,8 @@ export default function HomePage() {
 
       {/* KHỐI CAM KẾT DỊCH VỤ (THAY THẾ BANNER SALE) */}
       <BenefitsSection />
-      <StoresSection />
+      {/* Tạm ẩn khối Cửa hàng tiêu biểu ở Trang chủ để bố cục gọn hơn */}
+      {/* <StoresSection /> */}
       <BuyingProcessSection />
       <ReviewsSection />
       <NewsSection />

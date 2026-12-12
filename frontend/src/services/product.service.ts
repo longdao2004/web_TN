@@ -12,7 +12,8 @@ export const productService = {
     minPrice?: number, 
     maxPrice?: number, 
     sortBy?: string, 
-    order?: 'asc' | 'desc' 
+    order?: 'asc' | 'desc',
+    includeUnapproved?: boolean,
   }): Promise<any> => {
     let url = `${API_URL}/products`;
     if (filters) {
@@ -24,6 +25,7 @@ export const productService = {
       if (filters.maxPrice) params.append('maxPrice', filters.maxPrice.toString());
       if (filters.sortBy) params.append('sortBy', filters.sortBy);
       if (filters.order) params.append('order', filters.order);
+      if (filters.includeUnapproved) params.append('includeUnapproved', 'true');
       const queryString = params.toString();
       if (queryString) {
         url += `?${queryString}`;
@@ -33,7 +35,7 @@ export const productService = {
     if (!res.ok) throw new Error('Lỗi khi lấy danh sách sản phẩm');
     const data = await res.json();
     const result = data.map((item: any) => {
-      // 🟢 Sắp xếp lấy lô mới nhất cho từng sản phẩm ngoài danh sách
+      //  Sắp xếp lấy lô mới nhất cho từng sản phẩm ngoài danh sách
     const sorted = (item.batches || []).slice().sort((a: any, b: any) => 
         new Date(b.createdAt || b.harvestDate || 0).getTime() - new Date(a.createdAt || a.harvestDate || 0).getTime()
       );
@@ -59,7 +61,7 @@ export const productService = {
         discountPercent = Math.round(((rawOriginalPrice - actualPrice) / rawOriginalPrice) * 100);
       }
 
-      // 🟢 KIỂM TRA SẢN PHẨM MỚI & LÔ MỚI VỀ (trong vòng 7 ngày gần nhất):
+      // KIỂM TRA SẢN PHẨM MỚI & LÔ MỚI VỀ (trong vòng 7 ngày gần nhất):
       const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
       const newestBatch = sorted[0];
       const productCreatedTime = new Date(item.createdAt || 0).getTime();
@@ -93,20 +95,38 @@ export const productService = {
           ...(isNewBatch ? ["Lô mới về"] : []),
         ],
         isNewBatch: isNewBatch, // Cờ nhận diện đợt hàng mới để hiện huy hiệu
-        isExpired: item.batches?.length > 0 && !(item.batches?.some((b: any) => new Date(b.expiryDate).getTime() > Date.now())),
-        stock: item.batches?.reduce((acc: number, b: any) => acc + (b.quantity || 0), 0) || 0,
+        // Phía Người mua: kiểm tra hạn sử dụng & tồn kho theo đúng LÔ MỚI NHẤT (khớp 100% với logic đặt hàng ở Backend)
+        // Phía Người bán/Admin (includeUnapproved = true): giữ tổng tồn kho toàn bộ các lô để quản lý kho
+        isExpired: filters?.includeUnapproved
+          ? item.batches?.length > 0 && !(item.batches?.some((b: any) => new Date(b.expiryDate).getTime() > Date.now()))
+          : Boolean(newestBatch && new Date(newestBatch.expiryDate).getTime() <= Date.now()),
+        stock: filters?.includeUnapproved
+          ? item.batches?.reduce((acc: number, b: any) => acc + (b.quantity || 0), 0) || 0
+          : (newestBatch?.quantity ?? 0),
         batches: item.batches || [],
         certificates: item.certificates || [],
         storeId: item.storeId || item.store?.id || '',
         store: item.store?.name || 'Cửa hàng',
         storeName: item.store?.name || 'Cửa hàng',
+        storeOwnerName: item.store?.owner?.fullName || '',
+        storeOwnerEmail: item.store?.owner?.email || '',
+        description: item.description || '',
+        origin: item.origin || 'Chưa cập nhật',
         province: item.origin || 'Chưa cập nhật',
         category: item.category?.name || '',
-        // 🟢 Chuẩn hóa điểm số sao kiểu số
+        isActive: item.isActive ?? true,
+        // Trạng thái kiểm duyệt sản phẩm từ Backend (APPROVED | PENDING | REJECTED)
+        moderationStatus: item.moderationStatus || (item.isActive === false ? 'PENDING' : 'APPROVED'),
+        rejectReason: item.rejectReason || null,
+        // Chuẩn hóa điểm số sao kiểu số
         rating: item.reviews?.length > 0 ? Number((item.reviews.reduce((acc: number, r: any) => acc + r.rating, 0) / item.reviews.length).toFixed(1)) : 5,
         reviewCount: item.reviews?.length || 0,
         reviews: item.reviews?.length || 0,
-        soldCount: item.soldCount || 0, // 🟢 Số lượng đã bán
+        soldCount: item.soldCount || 0, // Tổng số lượng đã bán tích lũy của sản phẩm (cả lô cũ và lô mới)
+        latestBatchSoldCount:
+          typeof item.latestBatchSoldCount === 'number'
+            ? item.latestBatchSoldCount
+            : (newestBatch?.soldCount ?? 0), // Số lượng đã bán riêng của lô mới nhất (phía Người mua)
         isOrganic: true,
         isFeatured: false,
         isNew: isProductNew,
@@ -117,7 +137,7 @@ export const productService = {
       };
     });
 
-    // 🟢 Nếu người dùng chọn "Đánh giá cao":
+    // Nếu người dùng chọn "Đánh giá cao":
     // Ưu tiên sản phẩm có đánh giá thật từ người mua (reviewCount > 0) lên trước, sau đó so sánh số sao
     if (filters?.sortBy === 'rating') {
       result.sort((a: any, b: any) => {
@@ -133,12 +153,16 @@ export const productService = {
       });
     }
 
-    // 🟢 Nếu người dùng chọn "Bán chạy": Sắp xếp theo số lượng đã bán (soldCount) từ cao xuống thấp
+    // Nếu người dùng chọn "Bán chạy": Sắp xếp ưu tiên theo lượt bán lô hiện tại (khớp số hiển thị trên thẻ), hòa thì xét tổng tích lũy
     if (filters?.sortBy === 'bestseller') {
-      result.sort((a: any, b: any) => (b.soldCount || 0) - (a.soldCount || 0));
+      result.sort(
+        (a: any, b: any) =>
+          (b.latestBatchSoldCount ?? 0) - (a.latestBatchSoldCount ?? 0) ||
+          (b.soldCount || 0) - (a.soldCount || 0),
+      );
     }
 
-    // 🟢 Nếu người dùng chọn sắp xếp theo giá tiền (tăng dần / giảm dần)
+    //  Nếu người dùng chọn sắp xếp theo giá tiền (tăng dần / giảm dần)
     if (filters?.sortBy === 'price') {
       result.sort((a: any, b: any) => {
         const priceA = a.price || 0;
@@ -156,7 +180,7 @@ export const productService = {
     if (!res.ok) throw new Error('Không tìm thấy sản phẩm');
     const item = await res.json();
 
-    // 🟢 BƯỚC 1: Sắp xếp lấy Lô hàng MỚI NHẤT lên đầu tiên
+    //  BƯỚC 1: Sắp xếp lấy Lô hàng MỚI NHẤT lên đầu tiên
     const sortedBatches = (item.batches || []).slice().sort((a: any, b: any) => {
       const timeA = new Date(b.createdAt || b.harvestDate || 0).getTime();
       const timeB = new Date(a.createdAt || a.harvestDate || 0).getTime();
@@ -176,7 +200,7 @@ export const productService = {
       detailDiscountPercent = Math.round(((rawBatchOriginalPrice - detailActualPrice) / rawBatchOriginalPrice) * 100);
     }
 
-    // 🟢 KIỂM TRA LÔ MỚI VỀ & SẢN PHẨM MỚI CHO TRANG CHI TIẾT
+    //  KIỂM TRA LÔ MỚI VỀ & SẢN PHẨM MỚI CHO TRANG CHI TIẾT
     const SEVEN_DAYS_MS_DETAIL = 7 * 24 * 60 * 60 * 1000;
     const productCreatedDetail = new Date(item.createdAt || 0).getTime();
     const isProductNewDetail =
@@ -192,7 +216,7 @@ export const productService = {
       name: item.name,
       image: item.imageUrl || '',
       images: [item.imageUrl || ''],
-      // 🟢 BƯỚC 2: Hiển thị đúng Giá của Lô hàng mới nhất & Giá gốc ưu đãi
+      //  BƯỚC 2: Hiển thị đúng Giá của Lô hàng mới nhất & Giá gốc ưu đãi
       price: isDetailDiscounted ? detailOriginalPrice! : detailActualPrice,
       salePrice: isDetailDiscounted ? detailActualPrice : undefined,
       originalPrice: isDetailDiscounted ? detailOriginalPrice : undefined,
@@ -202,15 +226,20 @@ export const productService = {
         ...(isDetailDiscounted ? [`-${detailDiscountPercent}%`, "Khuyến mãi"] : []),
         ...(isNewBatchDetail ? ["Lô mới về"] : []),
       ],
-      // 🟢 Điểm sao chuẩn xác cho trang chi tiết (kiểu number)
+      //  Điểm sao chuẩn xác cho trang chi tiết (kiểu number)
       rating: item.reviews?.length > 0 ? Number((item.reviews.reduce((acc: number, r: any) => acc + r.rating, 0) / item.reviews.length).toFixed(1)) : 5,
       reviewCount: item.reviews?.length || 0,
-      soldCount: item.soldCount || 0,
+      soldCount: item.soldCount || 0, // Tổng tích lũy toàn sản phẩm
+      latestBatchSoldCount:
+        typeof item.latestBatchSoldCount === 'number'
+          ? item.latestBatchSoldCount
+          : (latestBatch?.soldCount ?? 0), // Lượt bán riêng của lô mới nhất
       storeName: item.store?.name || 'Cửa hàng',
       province: item.origin || 'Chưa cập nhật',
       category: item.category?.name || '',
-      isExpired: item.batches?.length > 0 && !(item.batches?.some((b: any) => new Date(b.expiryDate).getTime() > Date.now())),
-      stock: item.batches?.reduce((acc: number, b: any) => acc + (b.quantity || 0), 0) || 0,
+      // Đồng bộ hạn sử dụng và tồn kho hiển thị theo đúng LÔ MỚI NHẤT (tránh lệch số khi sản phẩm có nhiều lô cũ)
+      isExpired: Boolean(latestBatch && new Date(latestBatch.expiryDate).getTime() <= Date.now()),
+      stock: latestBatch?.quantity ?? 0,
       isOrganic: true,
       isFeatured: false,
       isNew: isProductNewDetail,
@@ -228,18 +257,22 @@ export const productService = {
         name: item.store?.name || '',
         logo: item.store?.logoUrl || '',
         address: item.store?.address || 'Đang cập nhật',
-        rating: 5,
-        productCount: item.store?._count?.products || item.store?.products?.length || 1,
+        rating: item.store?.rating ?? 5,
+        productCount: item.store?._count?.products ?? item.store?.products?.length ?? 0,
         responseRate: 100,
         joinedAt: '',
+        isTrusted: Boolean(item.store?.isTrusted),
       },
       certificates: item.certificates?.map((cert: any) => ({
         id: cert.id,
         name: cert.name,
         image: cert.imageUrl,
-        issuedBy: cert.issuer || 'Bộ Nông nghiệp & PTNT',
+        issuedBy: cert.issuer || 'Chưa cập nhật',
+        issuedDate: cert.issueDate || '',
+        expiryDate: cert.expiryDate || '',
+        description: '',
       })) || [],
-      // 🟢 BƯỚC 3: Hiển thị đúng Ngày thu hoạch, Hạn dùng & Thông tin của Lô hàng mới nhất
+      //  BƯỚC 3: Hiển thị đúng Ngày thu hoạch, Hạn dùng & Thông tin của Lô hàng mới nhất
       batch: {
         id: latestBatch?.id || '',
         harvestDate: latestBatch?.harvestDate || '',
@@ -308,6 +341,30 @@ export const productService = {
       },
     });
     if (!res.ok) throw new Error('Lỗi khi xóa sản phẩm');
+    return res.json();
+  },
+
+  // 6. ADMIN KIỂM DUYỆT SẢN PHẨM (PHÊ DUYỆT HOẶC TỪ CHỐI KÈM LÝ DO)
+  moderateProduct: async (
+    id: string,
+    action: 'APPROVE' | 'REJECT',
+    reason?: string,
+    approveCertificates?: boolean,
+  ) => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    const res = await fetch(`${API_URL}/products/${id}/moderate`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ action, reason, approveCertificates }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      const msg = Array.isArray(err?.message) ? err.message[0] : err?.message;
+      throw new Error(msg || 'Lỗi khi kiểm duyệt sản phẩm');
+    }
     return res.json();
   },
 };

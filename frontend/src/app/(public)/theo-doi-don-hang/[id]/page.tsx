@@ -123,7 +123,7 @@ export default function OrderTrackingPage() {
             name: foundOrder.receiverName || foundOrder.user?.fullName || "Khách hàng",
             phone: foundOrder.phone || foundOrder.user?.phone || "Không có",
             address: foundOrder.shippingAddress || "Chưa cung cấp",
-            trackingNumber: formatOrderCode(foundOrder.id, foundOrder.createdAt),
+            trackingCode: foundOrder.trackingCode || undefined,
           },
           paymentMethod:
             foundOrder.payment?.provider === "VNPAY" || foundOrder.paymentMethod === "VNPAY"
@@ -198,6 +198,7 @@ export default function OrderTrackingPage() {
               {(order.status === "COMPLETED" ||
                 order.status === "DELIVERED") && (
                 <ReviewSection
+                  orderId={order.id}
                   status={order.status}
                   products={order.products}
                 />

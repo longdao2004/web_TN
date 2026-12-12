@@ -10,15 +10,18 @@ export interface Store {
   productCount: number;
   responseRate: number;
   joinedAt: string;
+  isTrusted?: boolean;
 }
 
 export interface Certificate {
   id: string;
   name: string;
   icon?: string;
-  description: string;
+  image?: string;
+  description?: string;
   issuedBy: string;
-  issuedDate: string;
+  issuedDate?: string;
+  expiryDate?: string;
 }
 
 export interface Batch {

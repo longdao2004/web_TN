@@ -25,6 +25,7 @@ export interface Order {
     phone: string;
     address: string;
     note?: string;
+    trackingCode?: string;
   };
   products: OrderProduct[];
   store?: {

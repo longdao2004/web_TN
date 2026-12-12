@@ -9,6 +9,7 @@ import {
   Package,
 } from "lucide-react";
 import { StoreActionButtons } from "./StoreActionButtons";
+import { TrustedStoreBadge } from "@/components/ui/TrustedStoreBadge";
 
 import { Store } from "@/types/store";
 import Image from "next/image";
@@ -47,9 +48,13 @@ export const StoreHero = ({ store }: StoreHeroProps) => {
           </div>
 
           <div className="flex-1 text-white">
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black mb-2 tracking-tight">
-              {store.name}
-            </h1>
+            {/* Tên cửa hàng kèm huy hiệu Cửa hàng uy tín nếu đạt đủ tiêu chuẩn */}
+            <div className="flex flex-wrap items-center gap-3 mb-2">
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight">
+                {store.name}
+              </h1>
+              {store.isTrusted && <TrustedStoreBadge size="md" />}
+            </div>
             <div className="flex flex-wrap items-center gap-3 sm:gap-5 text-sm sm:text-base font-medium opacity-90">
               <span className="flex items-center gap-1.5">
                 <MapPin className="w-4 h-4" /> {store.address ? store.address.split(",").pop() : 'Đang cập nhật'}

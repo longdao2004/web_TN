@@ -71,9 +71,9 @@ export const SortBar = ({ totalItems, onOpenMobileFilter }: SortBarProps) => {
   else if (currentSort === "price" && currentOrder === "desc")
     selectValue = "price_desc";
   else if (currentSort === "newest") selectValue = "newest";
-  // 🟢 Nhận diện đúng mục Bán chạy để hiển thị trên ô chọn
+  // Nhận diện đúng mục Bán chạy để hiển thị trên ô chọn
   else if (currentSort === "bestseller") selectValue = "bestseller";
-  // 🟢 Nhận diện đúng mục Đánh giá cao để hiển thị trên ô chọn
+  // Nhận diện đúng mục Đánh giá cao để hiển thị trên ô chọn
   else if (currentSort === "rating") selectValue = "rating";
 
   return (

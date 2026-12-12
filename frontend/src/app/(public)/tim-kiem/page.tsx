@@ -37,7 +37,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const page = typeof resolvedParams.page === 'string' ? Math.max(1, parseInt(resolvedParams.page, 10) || 1) : 1;
   const ITEMS_PER_PAGE = 12; // Số sản phẩm hiển thị trên mỗi trang
 
-  // 🟢 Xác định tiêu chí sắp xếp để gọi API
+  // Xác định tiêu chí sắp xếp để gọi API
   let sortBy: string | undefined = undefined;
   let order: 'asc' | 'desc' | undefined = undefined;
 
@@ -73,7 +73,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     console.error('Lỗi khi tìm kiếm:', error);
   }
 
-  // 🟢 Tính toán phân trang thực tế theo dữ liệu sản phẩm
+  // Tính toán phân trang thực tế theo dữ liệu sản phẩm
   const totalProducts = allProducts.length;
   const totalPages = Math.ceil(totalProducts / ITEMS_PER_PAGE);
   const paginatedProducts = allProducts.slice(

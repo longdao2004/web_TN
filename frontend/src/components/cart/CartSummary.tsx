@@ -60,11 +60,9 @@ export const CartSummary = ({
         )}
 
         <div className="flex justify-between items-center text-sm">
-          <span className="text-gray-500">Phí vận chuyển</span>
-          <span className="font-medium text-gray-900">
-            {data.shippingFee === 0
-              ? "Miễn phí"
-              : formatCurrency(data.shippingFee)}
+          <span className="text-gray-500">Phí vận chuyển (GHN)</span>
+          <span className="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
+            Tính ở bước thanh toán
           </span>
         </div>
 
@@ -79,7 +77,7 @@ export const CartSummary = ({
 
         <div className="border-t border-dashed border-gray-200 pt-4 mt-4">
           <div className="flex justify-between items-center">
-            <span className="font-bold text-gray-900">Tổng cộng</span>
+            <span className="font-bold text-gray-900">Tạm tính tiền hàng</span>
             <div className="text-right">
               <span className="block text-2xl font-black text-[var(--color-primary)]">
                 {formatCurrency(data.total)}

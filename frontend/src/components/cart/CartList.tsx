@@ -25,7 +25,7 @@ export const CartList = ({
   onDeleteItem,
   onCheckoutStore,
 }: CartListProps) => {
-  // 🟢 1. PHÂN NHÓM SẢN PHẨM THEO TỪNG CỬA HÀNG (STORE GROUPING)
+  // 1. PHÂN NHÓM SẢN PHẨM THEO TỪNG CỬA HÀNG (STORE GROUPING)
   // Mỗi gian hàng sẽ là một khối thẻ riêng biệt, giúp người dùng dễ dàng quản lý và thanh toán từng nơi
   const storeGroups = useMemo(() => {
     const groupsMap: Record<
@@ -74,7 +74,7 @@ export const CartList = ({
 
   return (
     <div className="space-y-6">
-      {/* 🟢 HEADER CHỌN TOÀN BỘ SẢN PHẨM TRONG GIỎ */}
+      {/* HEADER CHỌN TOÀN BỘ SẢN PHẨM TRONG GIỎ */}
       <div className="bg-white rounded-2xl p-4 border border-[var(--color-border)] shadow-sm flex items-center justify-between">
         <label className="flex items-center gap-3 cursor-pointer select-none">
           <input
@@ -94,7 +94,7 @@ export const CartList = ({
         )}
       </div>
 
-      {/* 🟢 2. DANH SÁCH CÁC KHỐI GIAN HÀNG (STORE BLOCKS) */}
+      {/* 2. DANH SÁCH CÁC KHỐI GIAN HÀNG (STORE BLOCKS) */}
       {storeGroups.map((group) => {
         // Lọc danh sách sản phẩm còn hạn của shop này
         const storeActiveItems = group.items.filter((i) => !i.isExpired);

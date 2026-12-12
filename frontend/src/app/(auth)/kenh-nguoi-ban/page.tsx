@@ -30,6 +30,7 @@ export default function SellerPortalPage() {
   const [mounted, setMounted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [registeredSuccess, setRegisteredSuccess] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState("");
 
   // Form đăng ký Người bán + Mở gian hàng (1 bước)
   const [registerForm, setRegisterForm] = useState({
@@ -77,9 +78,10 @@ export default function SellerPortalPage() {
 
     setIsLoading(true);
     try {
-      await authService.registerSeller({
+      const submittedEmail = registerForm.email.trim();
+      const res = await authService.registerSeller({
         fullName: registerForm.fullName.trim(),
-        email: registerForm.email.trim(),
+        email: submittedEmail,
         phone: registerForm.phone.trim(),
         password: registerForm.password,
         storeName: registerForm.storeName.trim(),
@@ -87,12 +89,17 @@ export default function SellerPortalPage() {
         storeDescription: registerForm.storeDescription.trim(),
       });
 
+      if (res?.userId && typeof window !== "undefined") {
+        localStorage.setItem(`store_pending_approval_${res.userId}`, "true");
+      }
+
       toast.success("Đăng ký mở gian hàng thành công!", {
         description:
-          "Hồ sơ gian hàng đã được gửi tới Quản trị viên để kiểm duyệt.",
+          "Email xác nhận đã được gửi tới hộp thư của bạn. Hồ sơ đang chờ Quản trị viên phê duyệt.",
         duration: 6000,
       });
 
+      setRegisteredEmail(submittedEmail);
       setRegisterForm({
         fullName: "",
         email: "",
@@ -194,8 +201,10 @@ export default function SellerPortalPage() {
                   <p className="text-sm text-gray-600 mt-2 max-w-md mx-auto leading-relaxed">
                     Thông tin tài khoản và gian hàng của bạn đã được lưu trên hệ
                     thống và đang chờ <strong>Quản trị viên (Admin)</strong> phê
-                    duyệt. Sau khi được duyệt, bạn chỉ cần đăng nhập để bắt đầu
-                    đăng bán nông sản.
+                    duyệt. Chúng tôi đã gửi email xác nhận tới{" "}
+                    <strong>{registeredEmail || "hộp thư của bạn"}</strong>. Ngay
+                    khi được phê duyệt, bạn sẽ nhận được email thông báo để đăng
+                    nhập và bắt đầu đăng bán nông sản.
                   </p>
                 </div>
                 <div className="flex flex-wrap justify-center gap-3 pt-2">

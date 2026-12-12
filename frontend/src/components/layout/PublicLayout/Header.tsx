@@ -40,31 +40,31 @@ export const Header = () => {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[var(--color-border)] bg-white/80 backdrop-blur-md">
-      <PageContainer>
-        <div className="flex h-20 items-center justify-between gap-4">
-          <div className="flex items-center gap-8">
+      <PageContainer className="max-w-[1440px]">
+        <div className="flex h-20 items-center justify-between gap-3">
+          <div className="flex items-center gap-5 shrink-0">
             {/* Logo & Menu di động */}
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
               <button
                 className="lg:hidden p-2 -ml-2 text-gray-600 hover:text-gray-900"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               >
                 <Menu className="h-6 w-6" />
               </button>
-              <Link href="/" className="flex items-center gap-2">
+              <Link href="/" className="flex items-center gap-2 shrink-0">
                 <Image
                   src="/images/logos/screen.png"
                   alt="AgriMarket Logo"
-                  width={240}
-                  height={64}
-                  className="h-16 w-auto object-contain"
+                  width={200}
+                  height={56}
+                  className="h-12 xl:h-14 w-auto object-contain"
                   priority
                 />
               </Link>
             </div>
 
             {/* Điều hướng Desktop */}
-            <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-[var(--color-text-secondary)]">
+            <nav className="hidden lg:flex items-center gap-4 xl:gap-5 text-sm font-medium text-[var(--color-text-secondary)] whitespace-nowrap">
               <Link
                 href="/san-pham"
                 className="hover:text-[var(--color-primary)] transition-colors"
@@ -99,7 +99,7 @@ export const Header = () => {
           </div>
 
           {/* Thanh tìm kiếm */}
-          <div className="hidden md:flex flex-1 max-w-xl mx-4">
+          <div className="hidden md:flex flex-1 min-w-[200px] max-w-lg mx-2">
             <SearchBox
               placeholder="Tìm kiếm nông sản, cửa hàng..."
               fullWidth
@@ -113,17 +113,7 @@ export const Header = () => {
           </div>
 
           {/* Hành động của người dùng */}
-          <div className="flex items-center gap-2 sm:gap-4">
-            {(!isMounted || user?.role !== "ADMIN") && (
-              <Link
-                href={isMounted && user?.role === "SELLER" ? "/seller" : "/kenh-nguoi-ban"}
-                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors shrink-0"
-              >
-                <Store className="h-3.5 w-3.5" />
-                Kênh Người Bán
-              </Link>
-            )}
-
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <NotificationPopover />
 
             <Link href="/gio-hang">
@@ -141,7 +131,7 @@ export const Header = () => {
               </Button>
             </Link>
 
-            <div className="hidden sm:block ml-2 border-l border-gray-200 pl-4">
+            <div className="hidden sm:flex items-center gap-2 ml-1 border-l border-gray-200 pl-3">
               {!isMounted ? (
                 <div className="w-24 h-9 bg-gray-100 animate-pulse rounded-md"></div>
               ) : isAuthenticated ? (
@@ -149,7 +139,7 @@ export const Header = () => {
                   align="right"
                   trigger={
                     <div className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity">
-                      <span className="text-sm font-medium text-gray-700 hidden md:block">
+                      <span className="text-sm font-medium text-gray-700 hidden md:block max-w-[130px] truncate">
                         {user?.fullName || "Tài khoản"}
                       </span>
                       <Avatar
@@ -162,34 +152,38 @@ export const Header = () => {
                   }
                   items={[
                     // Nếu là SELLER thì chèn thêm nút Kênh Người Bán
-    ...(user?.role === 'SELLER' ? [{
-      label: "Kênh Người Bán",
-      onClick: () => router.push("/seller"),
-    }] : []),
-    
-    // Nếu là ADMIN thì tách biệt hoàn toàn: chỉ hiển thị Kênh Quản Trị và Đăng xuất
-    ...(user?.role === 'ADMIN'
-      ? [
-          {
-            label: "Kênh Quản Trị",
-            onClick: () => router.push("/admin"),
-          },
-        ]
-      : [
-          {
-            label: "Tài khoản",
-            onClick: () => router.push("/tai-khoan"),
-          },
-          {
-            label: "Đơn hàng của tôi",
-            onClick: () => router.push("/tai-khoan/don-hang"),
-          },
-        ]),
-    { label: "Đăng xuất", onClick: handleLogout },
+                    ...(user?.role === "SELLER"
+                      ? [
+                          {
+                            label: "Kênh Người Bán",
+                            onClick: () => router.push("/seller"),
+                          },
+                        ]
+                      : []),
+
+                    // Nếu là ADMIN thì tách biệt hoàn toàn: chỉ hiển thị Kênh Quản Trị và Đăng xuất
+                    ...(user?.role === "ADMIN"
+                      ? [
+                          {
+                            label: "Kênh Quản Trị",
+                            onClick: () => router.push("/admin"),
+                          },
+                        ]
+                      : [
+                          {
+                            label: "Tài khoản",
+                            onClick: () => router.push("/tai-khoan"),
+                          },
+                          {
+                            label: "Đơn hàng của tôi",
+                            onClick: () => router.push("/tai-khoan/don-hang"),
+                          },
+                        ]),
+                    { label: "Đăng xuất", onClick: handleLogout },
                   ]}
                 />
               ) : (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 whitespace-nowrap">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -201,6 +195,20 @@ export const Header = () => {
                     Đăng ký
                   </Button>
                 </div>
+              )}
+
+              {(!isMounted || user?.role !== "ADMIN") && (
+                <Link
+                  href={
+                    isMounted && user?.role === "SELLER"
+                      ? "/seller"
+                      : "/kenh-nguoi-ban"
+                  }
+                  className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Store className="h-3.5 w-3.5" />
+                  Kênh Người Bán
+                </Link>
               )}
             </div>
           </div>

@@ -10,6 +10,7 @@ import {
   Package,
   Calendar,
   Layers,
+  UploadCloud,
 } from "lucide-react";
 import { categoryService } from "@/services/category.service";
 import { toast } from "sonner";
@@ -19,10 +20,12 @@ export default function AdminCategoriesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
 
-  // State Modal (Thêm / Sửa)
+  // State Modal (Thêm / Sửa kèm Upload ảnh đại diện danh mục)
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<any | null>(null);
-  const [formData, setFormData] = useState({ name: "", description: "" });
+  const [categoryName, setCategoryName] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // 1. Tải danh sách danh mục
@@ -47,47 +50,69 @@ export default function AdminCategoriesPage() {
   const totalCategories = categories.length;
   const totalProductsClassified = categories.reduce((sum, c) => sum + (c.count || 0), 0);
 
-  // 3. Lọc danh mục theo tìm kiếm
-  const filteredCategories = categories.filter((cat) => {
-    const matchName = (cat.name || "").toLowerCase().includes(searchTerm.toLowerCase());
-    const matchDesc = (cat.description || "").toLowerCase().includes(searchTerm.toLowerCase());
-    return matchName || matchDesc;
-  });
+  // 3. Lọc danh mục theo tên
+  const filteredCategories = categories.filter((cat) =>
+    (cat.name || "").toLowerCase().includes(searchTerm.toLowerCase()),
+  );
 
   // 4. Mở modal thêm mới
   const handleOpenAddModal = () => {
     setEditingCategory(null);
-    setFormData({ name: "", description: "" });
+    setCategoryName("");
+    setImageFile(null);
+    setImagePreview("");
     setIsModalOpen(true);
   };
 
   // 5. Mở modal chỉnh sửa
   const handleOpenEditModal = (cat: any) => {
     setEditingCategory(cat);
-    setFormData({ name: cat.name, description: cat.description || "" });
+    setCategoryName(cat.name || "");
+    setImageFile(null);
+    setImagePreview(cat.imageUrl || "");
     setIsModalOpen(true);
   };
 
-  // 6. Xử lý lưu (Thêm mới hoặc Cập nhật)
+  // Xử lý chọn file ảnh đại diện danh mục
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setImageFile(file);
+      setImagePreview(URL.createObjectURL(file));
+    }
+  };
+
+  // 6. Xử lý lưu (Thêm mới hoặc Cập nhật qua FormData)
   const handleSubmit = async () => {
-    if (!formData.name.trim()) {
+    if (!categoryName.trim()) {
       return toast.error("Vui lòng nhập tên danh mục!");
+    }
+
+    // Khi tạo danh mục mới: yêu cầu tải ảnh đại diện để Trang chủ hiển thị đúng hình ảnh
+    if (!editingCategory && !imageFile) {
+      return toast.error("Vui lòng tải lên ảnh đại diện cho danh mục mới!");
     }
 
     try {
       setIsSubmitting(true);
+      const payload = new FormData();
+      payload.append("name", categoryName.trim());
+      if (imageFile) {
+        payload.append("image", imageFile);
+      }
+
       if (editingCategory) {
-        // Cập nhật
-        await categoryService.updateCategory(editingCategory.id, formData);
+        await categoryService.updateCategory(editingCategory.id, payload);
         toast.success("Cập nhật danh mục thành công!");
       } else {
-        // Thêm mới
-        await categoryService.createCategory(formData);
+        await categoryService.createCategory(payload);
         toast.success("Thêm danh mục mới thành công!");
       }
       setIsModalOpen(false);
       setEditingCategory(null);
-      setFormData({ name: "", description: "" });
+      setCategoryName("");
+      setImageFile(null);
+      setImagePreview("");
       fetchCategories();
     } catch (error: any) {
       toast.error("Lỗi: " + error.message);
@@ -185,7 +210,7 @@ export default function AdminCategoriesPage() {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Tìm theo tên danh mục, mô tả..."
+            placeholder="Tìm theo tên danh mục..."
             className="w-full pl-10 pr-4 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:bg-white focus:border-emerald-500 transition"
           />
         </div>
@@ -197,8 +222,8 @@ export default function AdminCategoriesPage() {
           <table className="w-full text-left whitespace-nowrap">
             <thead className="bg-gray-50 border-b border-gray-100 text-xs font-semibold text-gray-500 uppercase tracking-wider">
               <tr>
+                <th className="p-4">Ảnh đại diện</th>
                 <th className="p-4">Tên danh mục</th>
-                <th className="p-4">Mô tả</th>
                 <th className="p-4 text-center">Số lượng sản phẩm</th>
                 <th className="p-4">Ngày tạo</th>
                 <th className="p-4 text-center">Thao tác</th>
@@ -214,21 +239,32 @@ export default function AdminCategoriesPage() {
               ) : (
                 filteredCategories.map((cat) => (
                   <tr key={cat.id} className="hover:bg-gray-50/50 transition">
-                    {/* Tên danh mục */}
+                    {/* Ảnh đại diện danh mục */}
                     <td className="p-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                      {cat.imageUrl ? (
+                        <img
+                          src={cat.imageUrl}
+                          alt={cat.name}
+                          className="w-11 h-11 rounded-full object-cover border border-gray-200 bg-white"
+                        />
+                      ) : (
+                        <div
+                          className="w-11 h-11 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center"
+                          title="Đang dùng ảnh mặc định theo từ khóa (bấm Sửa để tải ảnh riêng)"
+                        >
                           <Tags className="w-4 h-4" />
                         </div>
-                        <div>
-                          <p className="font-bold text-gray-900">{cat.name}</p>
-                        </div>
-                      </div>
+                      )}
                     </td>
 
-                    {/* Mô tả */}
-                    <td className="p-4 text-gray-600 max-w-xs truncate">
-                      {cat.description || <span className="text-gray-400 italic">Không có mô tả</span>}
+                    {/* Tên danh mục */}
+                    <td className="p-4">
+                      <p className="font-bold text-gray-900">{cat.name}</p>
+                      {!cat.imageUrl && (
+                        <span className="text-[11px] text-gray-400">
+                          Ảnh tự động (chưa tải ảnh riêng)
+                        </span>
+                      )}
                     </td>
 
                     {/* Số lượng sản phẩm */}
@@ -304,24 +340,51 @@ export default function AdminCategoriesPage() {
                 </label>
                 <input
                   type="text"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="VD: Rau củ quả hữu cơ, Trái cây xuất khẩu..."
+                  value={categoryName}
+                  onChange={(e) => setCategoryName(e.target.value)}
+                  placeholder="VD: Rau củ quả hữu cơ, Mật ong rừng, Trà & Cà phê..."
                   className="w-full px-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:bg-white focus:border-emerald-500 transition"
                 />
               </div>
 
+              {/* Tải ảnh đại diện danh mục lên Cloudinary */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Mô tả danh mục
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Ảnh đại diện danh mục{" "}
+                  {!editingCategory && <span className="text-red-500">*</span>}
                 </label>
-                <textarea
-                  rows={3}
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Nhập mô tả tóm tắt về nhóm nông sản này..."
-                  className="w-full px-4 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:bg-white focus:border-emerald-500 transition resize-none"
-                />
+                <label className="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-gray-200 rounded-xl bg-gray-50 hover:bg-emerald-50/40 hover:border-emerald-400 cursor-pointer transition overflow-hidden">
+                  {imagePreview ? (
+                    <div className="flex flex-col items-center gap-1.5 py-2">
+                      <img
+                        src={imagePreview}
+                        alt="Xem trước ảnh danh mục"
+                        className="w-24 h-24 rounded-full object-cover border border-gray-200 bg-white shadow-xs"
+                      />
+                      <span className="text-[11px] text-emerald-600 font-medium">
+                        Bấm để đổi ảnh khác
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center text-gray-400 text-xs px-4 text-center">
+                      <UploadCloud className="w-7 h-7 mb-1.5 text-emerald-600" />
+                      <span className="font-medium text-gray-600">
+                        Bấm để chọn ảnh đại diện (JPG, PNG, WEBP)
+                      </span>
+                      <span className="text-[11px] mt-0.5">
+                        {editingCategory
+                          ? "Bỏ trống nếu muốn giữ ảnh hiện tại"
+                          : "Hiển thị trực tiếp trên mục Danh mục ở Trang chủ"}
+                      </span>
+                    </div>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    className="hidden"
+                  />
+                </label>
               </div>
             </div>
 

@@ -14,6 +14,7 @@ import {
   TrendingUp,
   ShieldCheck,
   Calendar,
+  Percent,
 } from "lucide-react";
 import { statisticService } from "@/services/statistic.service";
 import { userService } from "@/services/user.service";
@@ -52,6 +53,14 @@ export default function AdminDashboardPage() {
 
   const {
     totalRevenue = 0,
+    platformFeeRate = 0.05,
+    platformRevenue = 0,
+    totalShippingFee = 0,
+    shippingSummary = {
+      totalShippingFee: 0,
+      onlineShippingFee: 0,
+      codShippingFee: 0,
+    },
     totalOrders = 0,
     totalUsers = 0,
     totalStores = 0,
@@ -62,6 +71,7 @@ export default function AdminDashboardPage() {
     recentOrders = [],
     pendingStores = [],
   } = data || {};
+  const feePercentLabel = Math.round(platformFeeRate * 100);
 
   // Hàm phê duyệt gian hàng: Nâng quyền chủ shop lên SELLER
   const handleApproveStore = async (store: any) => {
@@ -134,23 +144,72 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      {/* HÀNG 1: 4 THẺ KPI TOÀN SÀN */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
+      {/* HÀNG 1: TÀI CHÍNH TOÀN SÀN (DOANH THU SẢN PHẨM - HOA HỒNG SÀN - PHÍ VẬN CHUYỂN) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-emerald-100 flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-              Doanh thu toàn sàn
+              Doanh thu toàn sàn (Tiền sản phẩm)
             </p>
             <p className="text-2xl font-bold text-emerald-600 mt-1">
               {totalRevenue.toLocaleString("vi-VN")}đ
             </p>
-            <p className="text-xs text-gray-400 mt-1">Từ các đơn thành công</p>
+            <p className="text-xs text-gray-400 mt-1">
+              Tiền hàng các đơn thành công (không tính ship)
+            </p>
           </div>
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
             <DollarSign className="w-6 h-6" />
           </div>
         </div>
 
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-violet-100 flex items-center justify-between">
+          <div>
+            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+              Doanh thu Website (Hoa hồng {feePercentLabel}%)
+            </p>
+            <p className="text-2xl font-bold text-violet-600 mt-1">
+              {platformRevenue.toLocaleString("vi-VN")}đ
+            </p>
+            <p className="text-xs text-gray-400 mt-1">
+              Trích {feePercentLabel}% từ tiền sản phẩm mỗi đơn hoàn thành
+            </p>
+          </div>
+          <div className="w-12 h-12 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
+            <Percent className="w-6 h-6" />
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl shadow-sm border border-sky-100 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+              Tổng phí vận chuyển (GHN)
+            </p>
+            <p className="text-2xl font-bold text-sky-600 mt-1">
+              {totalShippingFee.toLocaleString("vi-VN")}đ
+            </p>
+            <p className="text-xs text-gray-500 mt-1">
+              VNPay (Sàn chuyển GHN):{" "}
+              <span className="font-semibold text-sky-700">
+                {(shippingSummary?.onlineShippingFee || 0).toLocaleString("vi-VN")}đ
+              </span>{" "}
+              • COD (GHN tự thu):{" "}
+              <span className="font-semibold text-gray-700">
+                {(shippingSummary?.codShippingFee || 0).toLocaleString("vi-VN")}đ
+              </span>
+            </p>
+            <p className="text-[11px] text-gray-400 mt-0.5">
+              Phí giao hàng khách trả cho GHN toàn sàn (tách khỏi doanh thu sàn)
+            </p>
+          </div>
+          <div className="w-12 h-12 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+            <Truck className="w-6 h-6" />
+          </div>
+        </div>
+      </div>
+
+      {/* HÀNG 1B: QUY MÔ HOẠT ĐỘNG TOÀN SÀN */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
           <div>
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
@@ -383,7 +442,7 @@ export default function AdminDashboardPage() {
               </h2>
             </div>
             <p className="text-xs text-gray-400 mt-0.5">
-              Tổng giá trị giao dịch thành công của toàn bộ cửa hàng trên sàn
+              Tổng tiền sản phẩm các đơn hoàn thành toàn sàn (không tính phí ship)
             </p>
           </div>
           <div className="text-xs text-gray-500 font-medium">
@@ -414,6 +473,9 @@ export default function AdminDashboardPage() {
                     <div className="bg-gray-900 text-white text-[11px] font-semibold py-1.5 px-3 rounded-lg flex flex-col items-center text-center">
                       <p className="font-bold text-emerald-400">
                         {item.date} ({item.dayName}): {item.revenue.toLocaleString("vi-VN")}đ
+                      </p>
+                      <p className="text-[10px] text-violet-300 font-normal mt-0.5">
+                        Hoa hồng sàn ({feePercentLabel}%): {(item.platformRevenue || 0).toLocaleString("vi-VN")}đ
                       </p>
                       <p className="text-[10px] text-gray-300 font-normal mt-0.5">
                         {item.ordersCount} đơn hoàn thành

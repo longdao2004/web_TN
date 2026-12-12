@@ -116,15 +116,6 @@ export const ProductCardExtended = ({
             </Badge>
           ) : null}
 
-          {product.isOrganic && (
-            <Badge
-              className="bg-emerald-500 text-white hover:bg-emerald-600 font-bold"
-              size="sm"
-            >
-              Hữu cơ
-            </Badge>
-          )}
-
           {product.isNew && (
             <Badge variant="primary" size="sm" className="font-bold">
               Mới
@@ -182,8 +173,9 @@ export const ProductCardExtended = ({
               ({product.reviewCount !== undefined ? product.reviewCount : (product as any).reviews || 0})
             </span>
           </div>
+          {/* Hiển thị lượt bán của lô hiện tại để đồng bộ với trang chi tiết sản phẩm */}
           <span className="text-xs font-medium text-gray-500">
-            Đã bán {product.soldCount || 0}
+            Đã bán {product.latestBatchSoldCount ?? product.soldCount ?? 0}
           </span>
         </div>
 

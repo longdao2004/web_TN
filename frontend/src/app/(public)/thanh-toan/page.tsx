@@ -18,6 +18,20 @@ import {
 
 import { useCartStore } from "@/store/useCartStore";
 import { orderService } from "@/services/order.service";
+import { userService } from "@/services/user.service";
+import {
+  shippingService,
+  GhnProvince,
+  GhnDistrict,
+  GhnWard,
+  ShippingFeeResult,
+} from "@/services/shipping.service";
+import {
+  loadSavedShippingRegion,
+  saveShippingRegion,
+  composeFullAddress,
+  inferRegionFromLegacyAddress,
+} from "@/utils/shippingAddress";
 import { useAuthStore } from "@/store/auth.store";
 import {
   SHIPPING_METHODS,
@@ -34,7 +48,7 @@ import {
 function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { isAuthenticated, user } = useAuthStore();
+  const { isAuthenticated, user, fetchUser } = useAuthStore();
   const {
     items: cartItems,
     buyNowItem,
@@ -50,7 +64,7 @@ function CheckoutContent() {
 
   const items = useMemo(() => {
     if (isBuyNow) return buyNowItem ? [buyNowItem] : [];
-    // 🟢 Nếu có truyền danh sách ID các món được chọn từ giỏ hàng, chỉ thanh toán các món đó
+    // Nếu có truyền danh sách ID các món được chọn từ giỏ hàng, chỉ thanh toán các món đó
     if (selectedItemIds.length > 0) {
       return cartItems.filter((item) => selectedItemIds.includes(item.id));
     }
@@ -66,19 +80,158 @@ function CheckoutContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
+  // State địa chỉ hành chính & phí vận chuyển GHN Sandbox
+  const [provinces, setProvinces] = useState<GhnProvince[]>([]);
+  const [districts, setDistricts] = useState<GhnDistrict[]>([]);
+  const [wards, setWards] = useState<GhnWard[]>([]);
+  const [selectedProvinceId, setSelectedProvinceId] = useState<number | "">("");
+  const [selectedDistrictId, setSelectedDistrictId] = useState<number | "">("");
+  const [selectedWardCode, setSelectedWardCode] = useState<string>("");
+  // Lưu báo giá cước GHN riêng cho từng gian hàng trong giỏ (key = storeKey)
+  const [storeQuotes, setStoreQuotes] = useState<Record<string, ShippingFeeResult>>({});
+  const [isCalculatingShip, setIsCalculatingShip] = useState(false);
+
+  // Tải danh sách Tỉnh/Thành từ GHN khi mở trang thanh toán
+  useEffect(() => {
+    shippingService.getProvinces().then(setProvinces).catch(() => setProvinces([]));
+  }, []);
+
+  // Tải Quận/Huyện khi có Tỉnh được chọn (không xóa sẵn District khi khôi phục địa chỉ đã lưu)
+  useEffect(() => {
+    if (!selectedProvinceId) {
+      setDistricts([]);
+      return;
+    }
+    shippingService
+      .getDistricts(Number(selectedProvinceId))
+      .then(setDistricts)
+      .catch(() => setDistricts([]));
+  }, [selectedProvinceId]);
+
+  // Tải Phường/Xã khi có Quận/Huyện được chọn
+  useEffect(() => {
+    if (!selectedDistrictId) {
+      setWards([]);
+      return;
+    }
+    shippingService
+      .getWards(Number(selectedDistrictId))
+      .then(setWards)
+      .catch(() => setWards([]));
+  }, [selectedDistrictId]);
+
+  const handleProvinceChange = (value: string) => {
+    setSelectedProvinceId(value ? Number(value) : "");
+    setSelectedDistrictId("");
+    setSelectedWardCode("");
+    setDistricts([]);
+    setWards([]);
+    setStoreQuotes({});
+  };
+
+  const handleDistrictChange = (value: string) => {
+    setSelectedDistrictId(value ? Number(value) : "");
+    setSelectedWardCode("");
+    setWards([]);
+    setStoreQuotes({});
+  };
+
+  // Tự động ghi nhớ khu vực đã chọn cho lần đặt hàng sau (khỏi phải chọn lại từ đầu)
+  useEffect(() => {
+    if (!user?.id || !selectedProvinceId || !selectedDistrictId || !selectedWardCode) {
+      return;
+    }
+    const pName = provinces.find(
+      (p) => p.provinceId === Number(selectedProvinceId),
+    )?.provinceName;
+    const dName = districts.find(
+      (d) => d.districtId === Number(selectedDistrictId),
+    )?.districtName;
+    const wName = wards.find((w) => w.wardCode === selectedWardCode)?.wardName;
+
+    if (pName && dName && wName) {
+      saveShippingRegion(user.id, {
+        provinceId: Number(selectedProvinceId),
+        provinceName: pName,
+        districtId: Number(selectedDistrictId),
+        districtName: dName,
+        wardCode: selectedWardCode,
+        wardName: wName,
+        streetDetail: addressText.trim(),
+      });
+    }
+  }, [
+    user?.id,
+    selectedProvinceId,
+    selectedDistrictId,
+    selectedWardCode,
+    provinces,
+    districts,
+    wards,
+    addressText,
+  ]);
+
   useEffect(() => {
     const timer = setTimeout(() => setIsMounted(true), 0);
     return () => clearTimeout(timer);
   }, []);
 
-  // Tự động điền dữ liệu người dùng
+  // Tự động điền dữ liệu người dùng & khôi phục khu vực giao hàng GHN (ưu tiên Database -> localStorage -> tự dò địa chỉ cũ)
   useEffect(() => {
-    if (user) {
-      setFullNameText(user.fullName || "");
-      setPhoneText(user.phone || "");
-      setAddressText(user.address || "");
+    if (!user) return;
+    setFullNameText(user.fullName || "");
+    setPhoneText(user.phone || "");
+
+    if (user.shippingRegion) {
+      setSelectedProvinceId(user.shippingRegion.provinceId);
+      setSelectedDistrictId(user.shippingRegion.districtId);
+      setSelectedWardCode(user.shippingRegion.wardCode);
+      setAddressText(user.shippingRegion.streetDetail || user.address || "");
+      return;
     }
+
+    const savedRegion = loadSavedShippingRegion(user.id);
+    if (savedRegion) {
+      setSelectedProvinceId(savedRegion.provinceId);
+      setSelectedDistrictId(savedRegion.districtId);
+      setSelectedWardCode(savedRegion.wardCode);
+      setAddressText(savedRegion.streetDetail || user.address || "");
+      return;
+    }
+
+    // Reset khu vực khi đổi sang tài khoản chưa lưu vùng GHN, sau đó thử tự dò từ địa chỉ cũ
+    setSelectedProvinceId("");
+    setSelectedDistrictId("");
+    setSelectedWardCode("");
+    setStoreQuotes({});
+    setAddressText(user.address || "");
   }, [user]);
+
+  // Nếu tài khoản cũ chưa có mã vùng GHN nhưng đã có chuỗi địa chỉ (VD: "... Ba Đình, Hà Nội"), tự dò khớp 1 lần khi danh sách Tỉnh tải xong
+  useEffect(() => {
+    if (
+      !user ||
+      user.shippingRegion ||
+      loadSavedShippingRegion(user.id) ||
+      !user.address ||
+      provinces.length === 0 ||
+      selectedProvinceId
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    inferRegionFromLegacyAddress(user.address, provinces).then((inferred) => {
+      if (cancelled || !inferred) return;
+      if (inferred.provinceId) setSelectedProvinceId(inferred.provinceId);
+      if (inferred.districtId) setSelectedDistrictId(inferred.districtId);
+      if (inferred.wardCode) setSelectedWardCode(inferred.wardCode);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, provinces, selectedProvinceId]);
 
   // Kiểm tra bảo mật và chuyển hướng nếu giỏ hàng rỗng
   useEffect(() => {
@@ -109,7 +262,7 @@ function CheckoutContent() {
     }
   }, [isMounted, items.length, isSuccess, isBuyNow, router, isAuthenticated, user]);
 
-  // 🟢 1. PHÂN NHÓM SẢN PHẨM THEO TỪNG GIAN HÀNG ĐỂ QUẢN LÝ VẬN CHUYỂN RIÊNG BIỆT
+  // 1. PHÂN NHÓM SẢN PHẨM THEO TỪNG GIAN HÀNG ĐỂ QUẢN LÝ VẬN CHUYỂN RIÊNG BIỆT
   const storeGroups = useMemo(() => {
     const groups: Record<
       string,
@@ -152,12 +305,83 @@ function CheckoutContent() {
     return Object.values(groups);
   }, [items]);
 
-  // 🟢 2. XÁC ĐỊNH PHƯƠNG THỨC GIAO HÀNG PHÙ HỢP CHO RIÊNG TỪNG GIAN HÀNG
+  // Tự động gọi GHN Sandbox tính cước RIÊNG cho từng cửa hàng (từ kho của shop đó -> địa chỉ người mua)
+  useEffect(() => {
+    if (!selectedDistrictId || !selectedWardCode || storeGroups.length === 0) {
+      return;
+    }
+
+    let cancelled = false;
+    setIsCalculatingShip(true);
+
+    Promise.all(
+      storeGroups.map(async (group) => {
+        const groupWeight = Math.max(
+          500,
+          group.items.reduce((sum, i) => sum + (i.quantity || 1) * 500, 0),
+        );
+        const groupValue = group.items.reduce(
+          (sum, i) => sum + i.price * i.quantity,
+          0,
+        );
+        const quote = await shippingService.calculateFee({
+          storeId: group.storeId,
+          toDistrictId: Number(selectedDistrictId),
+          toWardCode: selectedWardCode,
+          weight: groupWeight,
+          insuranceValue: groupValue,
+        });
+        return [group.storeKey, quote] as const;
+      }),
+    )
+      .then((entries) => {
+        if (cancelled) return;
+        const nextMap: Record<string, ShippingFeeResult> = {};
+        for (const [key, quote] of entries) {
+          nextMap[key] = quote;
+        }
+        setStoreQuotes(nextMap);
+      })
+      .finally(() => {
+        if (!cancelled) setIsCalculatingShip(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDistrictId, selectedWardCode, storeGroups]);
+
+  // 2. XÁC ĐỊNH PHƯƠNG THỨC GIAO HÀNG PHÙ HỢP CHO RIÊNG TỪNG GIAN HÀNG
   const getStoreShippingMethods = (group: {
+    storeKey: string;
     hasUltraFresh: boolean;
     hasChilled: boolean;
   }) => {
-    return SHIPPING_METHODS.map((method) => {
+    const quote = storeQuotes[group.storeKey];
+    const ghnDateText = quote?.expectedDeliveryDate
+      ? `Dự kiến giao ${new Date(quote.expectedDeliveryDate).toLocaleDateString("vi-VN")} (GHN)`
+      : null;
+
+    return SHIPPING_METHODS.map((baseMethod) => {
+      let dynamicPrice = baseMethod.price;
+      let dynamicTime = baseMethod.estimatedTime;
+
+      if (quote) {
+        if (baseMethod.id === "ship-standard") {
+          dynamicPrice = quote.standardFee;
+          if (ghnDateText) dynamicTime = ghnDateText;
+        } else if (baseMethod.id === "ship-cold") {
+          dynamicPrice = quote.coldFee;
+        } else if (baseMethod.id === "ship-express") {
+          dynamicPrice = quote.expressFee;
+        }
+      }
+
+      const method = {
+        ...baseMethod,
+        price: dynamicPrice,
+        estimatedTime: dynamicTime,
+      };
       // Nếu gian hàng có thực phẩm siêu tươi (ULTRA_FRESH): Bắt buộc Hỏa tốc
       if (group.hasUltraFresh) {
         if (method.id === "ship-express") {
@@ -198,7 +422,7 @@ function CheckoutContent() {
     });
   };
 
-  // 🟢 3. QUẢN LÝ PHƯƠNG THỨC VẬN CHUYỂN RIÊNG CHO TỪNG GIAN HÀNG
+  // 3. QUẢN LÝ PHƯƠNG THỨC VẬN CHUYỂN RIÊNG CHO TỪNG GIAN HÀNG
   const [selectedShippingMethods, setSelectedShippingMethods] = useState<
     Record<string, string>
   >({});
@@ -234,7 +458,7 @@ function CheckoutContent() {
     }));
   };
 
-  // 🟢 4. KIỂM TRA ĐẶC TÍNH BẢO QUẢN TOÀN BỘ ĐƠN HÀNG ĐỂ HIỂN THỊ BANNER NHẮC NHỞ
+  // 4. KIỂM TRA ĐẶC TÍNH BẢO QUẢN TOÀN BỘ ĐƠN HÀNG ĐỂ HIỂN THỊ BANNER NHẮC NHỞ
   const hasAnyUltraFresh = useMemo(
     () => storeGroups.some((g) => g.hasUltraFresh),
     [storeGroups],
@@ -244,7 +468,7 @@ function CheckoutContent() {
     [storeGroups],
   );
 
-  // 🟢 5. TÍNH TOÁN DỮ LIỆU THANH TOÁN (HỖ TRỢ PHÍ VẬN CHUYỂN RIÊNG TỪNG GIAN HÀNG)
+  // 5. TÍNH TOÁN DỮ LIỆU THANH TOÁN (HỖ TRỢ PHÍ VẬN CHUYỂN RIÊNG TỪNG GIAN HÀNG)
   const summaryData = useMemo(() => {
     const subTotal = items.reduce(
       (sum, item) => sum + item.price * item.quantity,
@@ -255,12 +479,13 @@ function CheckoutContent() {
 
     // Bảng phân bổ phí vận chuyển riêng theo từng gian hàng
     const storeShippingBreakdown = storeGroups.map((group) => {
+      const groupMethods = getStoreShippingMethods(group);
       const selectedId =
         selectedShippingMethods[group.storeKey] ||
-        getStoreShippingMethods(group).find((m) => !m.disabled)?.id ||
-        SHIPPING_METHODS[0].id;
+        groupMethods.find((m) => !m.disabled)?.id ||
+        groupMethods[0].id;
 
-      const method = SHIPPING_METHODS.find((m) => m.id === selectedId);
+      const method = groupMethods.find((m) => m.id === selectedId);
       const baseFee = method ? method.price : 25000;
       // Miễn phí vận chuyển nếu tổng đơn > 500.000đ
       const fee = subTotal > 500000 || subTotal === 0 ? 0 : baseFee;
@@ -287,7 +512,7 @@ function CheckoutContent() {
       total,
       storeShippingBreakdown,
     };
-  }, [items, storeGroups, selectedShippingMethods]);
+  }, [items, storeGroups, selectedShippingMethods, storeQuotes]);
 
   const handleCheckout = async () => {
     setIsSubmitting(true);
@@ -305,33 +530,70 @@ function CheckoutContent() {
         storeShippingFees[item.storeId] = item.fee;
       }
 
-      // Tạo payload đơn hàng: gửi đầy đủ họ tên người nhận, địa chỉ, số điện thoại và phí vận chuyển từng gian hàng
+      // Tạo payload đơn hàng: gửi đầy đủ họ tên người nhận, địa chỉ, số điện thoại, mã vùng GHN và phí vận chuyển từng gian hàng
       const payload: {
         receiverName: string;
         shippingAddress: string;
         phone: string;
         shippingFee: number;
         storeShippingFees: Record<string, number>;
+        toDistrictId?: number;
+        toWardCode?: string;
         productId?: string;
         quantity?: number;
         cartItemIds?: string[];
       } = {
         receiverName: fullNameText.trim(),
-        shippingAddress: addressText.trim(),
+        shippingAddress: (() => {
+          const pName = provinces.find(
+            (p) => p.provinceId === Number(selectedProvinceId),
+          )?.provinceName;
+          const dName = districts.find(
+            (d) => d.districtId === Number(selectedDistrictId),
+          )?.districtName;
+          const wName = wards.find(
+            (w) => w.wardCode === selectedWardCode,
+          )?.wardName;
+          return composeFullAddress(addressText, wName, dName, pName);
+        })(),
         phone: phoneText.trim(),
         shippingFee: summaryData.shippingFee,
         storeShippingFees,
+        ...(selectedDistrictId && selectedWardCode
+          ? {
+              toDistrictId: Number(selectedDistrictId),
+              toWardCode: selectedWardCode,
+            }
+          : {}),
       };
 
       if (isBuyNow && items.length > 0) {
         payload.productId = items[0].id || (items[0] as any).productId;
         payload.quantity = items[0].quantity;
       } else {
-        // 🟢 Truyền danh sách ID các món được chọn trong giỏ hàng để Backend chỉ xử lý và xóa các món này
+        // Truyền danh sách ID các món được chọn trong giỏ hàng để Backend chỉ xử lý và xóa các món này
         payload.cartItemIds = items.map((i) => i.id);
       }
 
       const orderRes = await orderService.createOrder(payload);
+
+      // Đồng bộ ngược địa chỉ & khu vực GHN đã chọn vào hồ sơ Database của tài khoản (cho cả tài khoản mới & tài khoản cũ)
+      if (selectedProvinceId && selectedDistrictId && selectedWardCode) {
+        userService
+          .updateProfile({
+            fullName: user?.fullName || fullNameText.trim(),
+            phone: user?.phone || phoneText.trim(),
+            address: payload.shippingAddress,
+            provinceId: Number(selectedProvinceId),
+            districtId: Number(selectedDistrictId),
+            wardCode: selectedWardCode,
+            streetDetail: addressText.trim(),
+          })
+          .then(() => fetchUser())
+          .catch(() => {
+            // Không chặn luồng đặt hàng nếu đồng bộ hồ sơ lỗi tạm thời
+          });
+      }
 
       // Xác định phương thức thanh toán
       const selectedPayment = PAYMENT_METHODS.find(
@@ -339,7 +601,7 @@ function CheckoutContent() {
       );
       const provider = selectedPayment?.provider || "COD";
 
-      // 🟢 Truyền danh sách tất cả các đơn hàng con (orderIds) để Backend xử lý thanh toán gộp
+      // Truyền danh sách tất cả các đơn hàng con (orderIds) để Backend xử lý thanh toán gộp
       const paymentRes = await orderService.createPaymentUrl({
         orderId: orderRes.orderId,
         orderIds: orderRes.orderIds || [orderRes.orderId],
@@ -349,7 +611,7 @@ function CheckoutContent() {
       if (isBuyNow) {
         clearBuyNowItem();
       } else {
-        // 🟢 Cập nhật lại giỏ hàng (chỉ lấy các sản phẩm chưa mua còn lại trong DB)
+        // Cập nhật lại giỏ hàng (chỉ lấy các sản phẩm chưa mua còn lại trong DB)
         await fetchCart();
       }
 
@@ -432,15 +694,111 @@ function CheckoutContent() {
                     required
                   />
                 </div>
+                {/* 3 ô chọn khu vực giao hàng (GHN Sandbox) */}
+                {provinces.length > 0 && (
+                  <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Tỉnh / Thành phố
+                      </label>
+                      <select
+                        value={selectedProvinceId}
+                        onChange={(e) => handleProvinceChange(e.target.value)}
+                        className="w-full h-10 px-3 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      >
+                        <option value="">-- Chọn Tỉnh/TP --</option>
+                        {provinces.map((p) => (
+                          <option key={p.provinceId} value={p.provinceId}>
+                            {p.provinceName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Quận / Huyện
+                      </label>
+                      <select
+                        value={selectedDistrictId}
+                        disabled={!selectedProvinceId}
+                        onChange={(e) => handleDistrictChange(e.target.value)}
+                        className="w-full h-10 px-3 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-gray-50 disabled:text-gray-400"
+                      >
+                        <option value="">-- Chọn Quận/Huyện --</option>
+                        {districts.map((d) => (
+                          <option key={d.districtId} value={d.districtId}>
+                            {d.districtName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Phường / Xã
+                      </label>
+                      <select
+                        value={selectedWardCode}
+                        disabled={!selectedDistrictId}
+                        onChange={(e) => setSelectedWardCode(e.target.value)}
+                        className="w-full h-10 px-3 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-gray-50 disabled:text-gray-400"
+                      >
+                        <option value="">-- Chọn Phường/Xã --</option>
+                        {wards.map((w) => (
+                          <option key={w.wardCode} value={w.wardCode}>
+                            {w.wardName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-3">
+                      {isCalculatingShip ? (
+                        <p className="text-xs text-emerald-600 font-medium">
+                          Đang tính phí vận chuyển thực tế từ GHN theo từng cửa hàng...
+                        </p>
+                      ) : Object.values(storeQuotes).some(
+                          (q) => q.source === "GHN_SANDBOX",
+                        ) ? (
+                        <p className="text-xs text-emerald-700 font-medium bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5">
+                          Đã cập nhật cước vận chuyển thực tế từ GHN Sandbox theo khoảng cách từ từng cửa hàng
+                          {storeGroups.length === 1 &&
+                          storeQuotes[storeGroups[0].storeKey]
+                            ? ` (Tiêu chuẩn: ${storeQuotes[
+                                storeGroups[0].storeKey
+                              ].standardFee.toLocaleString("vi-VN")}đ${
+                                storeQuotes[storeGroups[0].storeKey]
+                                  .expectedDeliveryDate
+                                  ? ` • Dự kiến giao ${new Date(
+                                      storeQuotes[storeGroups[0].storeKey]
+                                        .expectedDeliveryDate!,
+                                    ).toLocaleDateString("vi-VN")}`
+                                  : ""
+                              })`
+                            : ""}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+                          Chọn đủ <strong>Tỉnh / Quận / Phường</strong> để GHN tính cước chính xác — hệ thống sẽ tự lưu vào tài khoản cho các lần mua sau.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div className="sm:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Địa chỉ nhận hàng <span className="text-red-500">*</span>
+                    {provinces.length > 0
+                      ? "Địa chỉ chi tiết (Số nhà, tên đường)"
+                      : "Địa chỉ nhận hàng"}{" "}
+                    <span className="text-red-500">*</span>
                   </label>
                   <Textarea
                     value={addressText}
                     onChange={(e) => setAddressText(e.target.value)}
-                    placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố..."
-                    rows={3}
+                    placeholder="Số nhà, tên đường..."
+                    rows={2}
                     required
                   />
                 </div>
@@ -492,15 +850,22 @@ function CheckoutContent() {
                       className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm flex flex-col justify-between"
                     >
                       <div>
-                        {/* Tiêu đề Đơn hàng con */}
-                        <h3 className="font-bold text-gray-900 text-sm sm:text-base mb-3 flex items-center justify-between">
-                          <span>
-                            Đơn hàng {idx + 1} - {group.storeName}{" "}
-                            <span className="text-gray-400 font-normal">
-                              ({group.items.length} món)
+                        {/* Tiêu đề Đơn hàng con + thông tin kho gửi hàng */}
+                        <div className="mb-3">
+                          <h3 className="font-bold text-gray-900 text-sm sm:text-base flex items-center justify-between">
+                            <span>
+                              Đơn hàng {idx + 1} - {group.storeName}{" "}
+                              <span className="text-gray-400 font-normal">
+                                ({group.items.length} món)
+                              </span>
                             </span>
-                          </span>
-                        </h3>
+                          </h3>
+                          {storeQuotes[group.storeKey]?.originLabel && (
+                            <p className="text-[11px] text-emerald-700 mt-0.5 truncate">
+                              Gửi từ: {storeQuotes[group.storeKey].originLabel}
+                            </p>
+                          )}
+                        </div>
 
                         {/* Danh sách sản phẩm của gian hàng này */}
                         <div className="space-y-3 pb-4 border-b border-gray-100 mb-4">

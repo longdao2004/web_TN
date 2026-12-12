@@ -11,8 +11,13 @@ import {
   CheckCircle2,
   XCircle,
   ChevronRight,
+  Store,
+  Award,
 } from "lucide-react";
 import { orderService } from "@/services/order.service";
+import { storeService } from "@/services/store.service";
+import { productService } from "@/services/product.service";
+import { certificateService } from "@/services/certificate.service";
 import { useAuthStore } from "@/store/auth.store";
 import { formatOrderCode } from "@/utils/order";
 
@@ -129,6 +134,9 @@ export const SellerNotificationPopover = () => {
 
   const [isOpen, setIsOpen] = useState(false);
   const [orders, setOrders] = useState<any[]>([]);
+  const [pendingStores, setPendingStores] = useState<any[]>([]);
+  const [pendingProducts, setPendingProducts] = useState<any[]>([]);
+  const [pendingCerts, setPendingCerts] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -150,14 +158,45 @@ export const SellerNotificationPopover = () => {
     };
   }, [isOpen]);
 
-  // Tải danh sách đơn hàng
+  // Tải danh sách đơn hàng (và gian hàng + sản phẩm + chứng nhận chờ duyệt nếu là Admin)
   const fetchOrders = async () => {
     try {
       setIsLoading(true);
-      const data = await orderService.getStoreOrders();
-      setOrders(Array.isArray(data) ? data : []);
+      const [ordersData, storesData, productsData, certsData] = await Promise.all([
+        orderService.getStoreOrders().catch(() => []),
+        isAdmin ? storeService.getAllStoresForAdmin().catch(() => []) : Promise.resolve([]),
+        isAdmin
+          ? productService.getProducts({ includeUnapproved: true }).catch(() => [])
+          : Promise.resolve([]),
+        isAdmin ? certificateService.getAllForAdmin().catch(() => []) : Promise.resolve([]),
+      ]);
+      setOrders(Array.isArray(ordersData) ? ordersData : []);
+      if (isAdmin && Array.isArray(storesData)) {
+        setPendingStores(
+          storesData.filter((s: any) => !s.deletedAt && s.owner?.role !== "SELLER")
+        );
+      } else {
+        setPendingStores([]);
+      }
+      if (isAdmin && Array.isArray(productsData)) {
+        setPendingProducts(
+          productsData.filter((p: any) => p.moderationStatus === "PENDING")
+        );
+      } else {
+        setPendingProducts([]);
+      }
+      if (isAdmin && Array.isArray(certsData)) {
+        setPendingCerts(
+          certsData.filter((c: any) => c.moderationStatus === "PENDING")
+        );
+      } else {
+        setPendingCerts([]);
+      }
     } catch {
       setOrders([]);
+      setPendingStores([]);
+      setPendingProducts([]);
+      setPendingCerts([]);
     } finally {
       setIsLoading(false);
     }
@@ -165,12 +204,17 @@ export const SellerNotificationPopover = () => {
 
   useEffect(() => {
     fetchOrders();
-  }, [isOpen]);
+  }, [isOpen, isAdmin]);
 
-  // Đếm số đơn cần chú ý (PENDING hoặc PACKING)
-  const pendingCount = orders.filter(
+  // Đếm số đơn cần chú ý (PENDING hoặc PACKING) + số gian hàng, sản phẩm & chứng nhận chờ duyệt (Admin)
+  const pendingOrdersCount = orders.filter(
     (o) => o.status === "PENDING" || o.status === "PACKING"
   ).length;
+  const pendingCount =
+    pendingOrdersCount +
+    (isAdmin
+      ? pendingStores.length + pendingProducts.length + pendingCerts.length
+      : 0);
 
   return (
     <div className="relative inline-block text-left" ref={dropdownRef}>
@@ -195,11 +239,11 @@ export const SellerNotificationPopover = () => {
           <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="font-bold text-gray-900 text-sm">
-                {isAdmin ? "Thông báo đơn toàn sàn" : "Thông báo đơn hàng"}
+                {isAdmin ? "Thông báo toàn sàn" : "Thông báo đơn hàng"}
               </span>
               {pendingCount > 0 && (
                 <span className="bg-amber-100 text-amber-700 text-[11px] px-2 py-0.5 rounded-full font-semibold">
-                  {pendingCount} {isAdmin ? "đơn mới" : "cần xử lý"}
+                  {pendingCount} {isAdmin ? "cần xử lý" : "cần xử lý"}
                 </span>
               )}
             </div>
@@ -225,16 +269,111 @@ export const SellerNotificationPopover = () => {
                   </div>
                 ))}
               </div>
-            ) : orders.length === 0 ? (
+            ) : orders.length === 0 &&
+              (!isAdmin ||
+                (pendingStores.length === 0 &&
+                  pendingProducts.length === 0 &&
+                  pendingCerts.length === 0)) ? (
               <div className="p-8 text-center">
                 <Bell className="w-10 h-10 text-gray-200 mx-auto mb-2" />
-                <p className="text-sm font-medium text-gray-700">Chưa có đơn hàng nào</p>
+                <p className="text-sm font-medium text-gray-700">Chưa có thông báo nào</p>
                 <p className="text-xs text-gray-400 mt-1">
-                  Khi phát sinh đơn hàng, thông báo sẽ hiển thị tại đây.
+                  Khi phát sinh đơn hàng hoặc hồ sơ mới, thông báo sẽ hiển thị tại đây.
                 </p>
               </div>
             ) : (
-              [...orders]
+              <>
+                {isAdmin &&
+                  pendingCerts.slice(0, 3).map((cert) => (
+                    <div
+                      key={`cert-${cert.id}`}
+                      onClick={() => {
+                        setIsOpen(false);
+                        router.push("/admin/products");
+                      }}
+                      className="p-3.5 bg-blue-50/50 hover:bg-blue-50 cursor-pointer transition-colors flex items-start gap-3"
+                    >
+                      <div className="p-2 rounded-xl shrink-0 bg-blue-100 text-blue-700">
+                        <Award className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold text-blue-900 truncate">
+                          Chứng nhận chờ xác thực: {cert.name}
+                        </p>
+                        <p className="text-xs text-gray-600 mt-0.5 line-clamp-2 leading-relaxed">
+                          Sản phẩm {cert.productName} ({cert.storeName}). Bấm để xem ảnh & duyệt.
+                        </p>
+                        <div className="flex items-center gap-2 mt-1 text-[11px] text-gray-400">
+                          <span className="font-semibold text-blue-600">Chờ kiểm duyệt</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                {isAdmin &&
+                  pendingProducts.slice(0, 3).map((prod) => (
+                    <div
+                      key={`prod-${prod.id}`}
+                      onClick={() => {
+                        setIsOpen(false);
+                        router.push("/admin/products");
+                      }}
+                      className="p-3.5 bg-amber-50/50 hover:bg-amber-50 cursor-pointer transition-colors flex items-start gap-3"
+                    >
+                      <div className="p-2 rounded-xl shrink-0 bg-amber-100 text-amber-700">
+                        <Package className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold text-amber-900 truncate">
+                          Sản phẩm mới chờ duyệt: {prod.name}
+                        </p>
+                        <p className="text-xs text-gray-600 mt-0.5 line-clamp-2 leading-relaxed">
+                          Cửa hàng {prod.storeName || "Đối tác"} vừa gửi sản phẩm mới. Bấm để kiểm duyệt.
+                        </p>
+                        <div className="flex items-center gap-2 mt-1 text-[11px] text-gray-400">
+                          <span>
+                            {prod.createdAt
+                              ? new Date(prod.createdAt).toLocaleDateString("vi-VN")
+                              : "Mới gửi"}
+                          </span>
+                          <span>•</span>
+                          <span className="font-semibold text-amber-600">Chờ kiểm duyệt</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                {isAdmin &&
+                  pendingStores.slice(0, 3).map((store) => (
+                    <div
+                      key={`store-${store.id}`}
+                      onClick={() => {
+                        setIsOpen(false);
+                        router.push("/admin/stores");
+                      }}
+                      className="p-3.5 bg-emerald-50/40 hover:bg-emerald-50 cursor-pointer transition-colors flex items-start gap-3"
+                    >
+                      <div className="p-2 rounded-xl shrink-0 bg-emerald-100 text-emerald-700">
+                        <Store className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold text-emerald-900 truncate">
+                          🏪 Gian hàng mới chờ duyệt: {store.name}
+                        </p>
+                        <p className="text-xs text-gray-600 mt-0.5 line-clamp-2 leading-relaxed">
+                          Chủ cửa hàng {store.owner?.fullName || "Đối tác"} vừa gửi hồ sơ mở gian hàng. Bấm để kiểm duyệt ngay.
+                        </p>
+                        <div className="flex items-center gap-2 mt-1 text-[11px] text-gray-400">
+                          <span>
+                            {store.createdAt
+                              ? new Date(store.createdAt).toLocaleDateString("vi-VN")
+                              : "Mới gửi"}
+                          </span>
+                          <span>•</span>
+                          <span className="font-semibold text-amber-600">Chờ phê duyệt</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                {[...orders]
                 .sort((a, b) => {
                   const aReminded =
                     a.adminRemind &&
@@ -296,7 +435,8 @@ export const SellerNotificationPopover = () => {
                     </div>
                   </div>
                 );
-              })
+              })}
+              </>
             )}
           </div>
 

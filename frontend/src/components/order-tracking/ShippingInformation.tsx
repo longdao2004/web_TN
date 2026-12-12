@@ -1,6 +1,6 @@
 import React from "react";
 import { Order } from "@/types/order";
-import { MapPin, User, Phone, FileText } from "lucide-react";
+import { MapPin, User, Phone, FileText, Truck } from "lucide-react";
 
 interface ShippingInformationProps {
   info: Order["deliveryInfo"];
@@ -48,6 +48,23 @@ export const ShippingInformation = ({ info }: ShippingInformationProps) => {
             </p>
           </div>
         </div>
+
+        {info.trackingCode && (
+          <div className="flex items-start gap-3 bg-emerald-50/70 p-3 rounded-xl border border-emerald-200">
+            <Truck className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+            <div>
+              <span className="text-xs font-semibold text-emerald-800 block mb-0.5">
+                Đơn vị vận chuyển: Giao Hàng Nhanh (GHN)
+              </span>
+              <span className="text-xs text-gray-600">
+                Mã vận đơn:{" "}
+                <strong className="font-mono text-emerald-700">
+                  {info.trackingCode}
+                </strong>
+              </span>
+            </div>
+          </div>
+        )}
 
         {info.note && (
           <div className="flex items-start gap-3 text-gray-700 bg-gray-50 p-3 rounded-xl mt-2 border border-gray-100">

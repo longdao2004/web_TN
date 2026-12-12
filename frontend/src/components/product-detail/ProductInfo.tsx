@@ -18,9 +18,9 @@ export const ProductInfo = ({ product }: ProductInfoProps) => {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* 🟢 Badges: Bổ sung huy hiệu Lô mới về / Hết hạn */}
+      {/* Badges: Bổ sung huy hiệu Lô mới về / Hết hạn */}
       <div className="flex items-center gap-2 flex-wrap">
-        {/* 🔴 Huy hiệu bo tròn báo Hết hạn */}
+        {/* Huy hiệu bo tròn báo Hết hạn */}
         {product.isExpired && (
           <span className="inline-flex items-center gap-1 bg-red-600 text-white text-xs font-extrabold px-3 py-1 rounded-full shadow-xs">
             Hết hạn
@@ -52,7 +52,7 @@ export const ProductInfo = ({ product }: ProductInfoProps) => {
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <div className="flex items-center gap-1.5">
           <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-          {/* 🟢 Đồng bộ hiển thị số sao có 1 chữ số thập phân (5.0) */}
+          {/* Đồng bộ hiển thị số sao có 1 chữ số thập phân (5.0) */}
           <span className="font-bold text-gray-900">{Number(product.rating || 5).toFixed(1)}</span>
           <span className="text-gray-500">
             ({product.reviewCount} đánh giá)
@@ -61,16 +61,17 @@ export const ProductInfo = ({ product }: ProductInfoProps) => {
 
         <div className="w-px h-4 bg-gray-300 hidden sm:block"></div>
 
+        {/* Hiển thị số lượng đã bán của riêng lô hàng mới nhất (lô mới nhập chưa có đơn sẽ là 0) */}
         <div className="text-gray-500">
           Đã bán{" "}
           <span className="font-semibold text-gray-900">
-            {product.soldCount || 0}
+            {product.latestBatchSoldCount ?? 0}
           </span>
         </div>
 
         <div className="w-px h-4 bg-gray-300 hidden sm:block"></div>
 
-        {/* 🟢 ĐÃ SỬA: Dùng formatProductCode đồng bộ với Kênh người bán */}
+        {/* ĐÃ SỬA: Dùng formatProductCode đồng bộ với Kênh người bán */}
         <div className="text-gray-500">
           Mã SP:{" "}
           <span className="font-semibold text-gray-900 font-mono">

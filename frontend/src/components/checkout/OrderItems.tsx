@@ -9,7 +9,7 @@ interface OrderItemsProps {
 }
 
 export const OrderItems: React.FC<OrderItemsProps> = ({ items }) => {
-  // 🟢 Gom nhóm các sản phẩm theo từng gian hàng để người mua dễ theo dõi
+  // Gom nhóm các sản phẩm theo từng gian hàng để người mua dễ theo dõi
   const storeGroups = useMemo(() => {
     const groups: Record<string, { storeName: string; items: CartItem[] }> = {};
     for (const item of items) {

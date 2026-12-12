@@ -50,6 +50,7 @@ export const ProductCard = ({
     isNewBatch: product.isNewBatch,
     badges: product.badges,
     soldCount: product.soldCount || 0,
+    latestBatchSoldCount: product.latestBatchSoldCount,
   };
 
   return <ProductCardExtended product={normalizedProduct} priority={priority} />;

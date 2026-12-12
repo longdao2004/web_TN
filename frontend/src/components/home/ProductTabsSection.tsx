@@ -49,11 +49,13 @@ export const ProductTabsSection = () => {
           .sort((a, b) => (b.newestActivityAt || 0) - (a.newestActivityAt || 0));
 
       case "bestseller":
-        // Chỉ hiển thị sản phẩm thực sự đã được mua (soldCount > 0), sắp xếp theo số lượng đã bán cao nhất
+        // Chỉ hiển thị sản phẩm có lô hiện tại đã được mua (> 0), khớp số "Đã bán" hiển thị trên thẻ
         return activeProducts
-          .filter((p) => (p.soldCount || 0) > 0)
+          .filter((p) => (p.latestBatchSoldCount ?? p.soldCount ?? 0) > 0)
           .sort(
             (a, b) =>
+              (b.latestBatchSoldCount ?? b.soldCount ?? 0) -
+                (a.latestBatchSoldCount ?? a.soldCount ?? 0) ||
               (b.soldCount || 0) - (a.soldCount || 0) ||
               (b.rating || 0) - (a.rating || 0)
           );

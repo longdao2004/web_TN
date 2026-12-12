@@ -28,10 +28,10 @@ export const StoreProducts = ({ products }: StoreProductsProps) => {
               product={{
                 id: product.id,
                 name: product.name,
-                // 🟢 ĐỒNG BỘ GIÁ BÁN & GIÁ GỐC GẠCH NGANG:
+                // ĐỒNG BỘ GIÁ BÁN & GIÁ GỐC GẠCH NGANG:
                 price: product.price, // Giá bán thực tế
                 originalPrice: product.originalPrice, // Giá gốc niêm yết (gạch ngang)
-                // 🟢 ĐỒNG BỘ HUY HIỆU (LÔ MỚI VỀ & GIẢM GIÁ):
+                // ĐỒNG BỘ HUY HIỆU (LÔ MỚI VỀ & GIẢM GIÁ):
                 badges: product.badges,
                 isNewBatch: product.isNewBatch,
                 rating: product.rating || 0,
@@ -42,6 +42,7 @@ export const StoreProducts = ({ products }: StoreProductsProps) => {
                 isExpired: product.isExpired,
                 isNew: product.isNew,
                 soldCount: product.soldCount || 0,
+                latestBatchSoldCount: product.latestBatchSoldCount,
               }} 
             />
           ))}

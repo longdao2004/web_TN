@@ -31,13 +31,28 @@ export interface Review {
   };
 }
 
+const extractErrorMessage = async (res: Response, fallback: string) => {
+  try {
+    const body = await res.json();
+    if (Array.isArray(body?.message) && body.message.length > 0) {
+      return String(body.message[0]);
+    }
+    if (typeof body?.message === 'string' && body.message.trim()) {
+      return body.message;
+    }
+  } catch {
+    // Bỏ qua nếu body không phải JSON
+  }
+  return fallback;
+};
+
 export const reviewService = {
   getAllReviews: async (): Promise<any[]> => {
     const res = await fetch(`${API_URL}/reviews`, {
       method: 'GET',
       headers: { 'Content-Type': 'application/json' },
     });
-    if (!res.ok) throw new Error('Lỗi khi lấy đánh giá');
+    if (!res.ok) throw new Error(await extractErrorMessage(res, 'Lỗi khi lấy đánh giá'));
     return res.json();
   },
 
@@ -46,7 +61,7 @@ export const reviewService = {
       method: 'GET',
       headers: getHeaders(),
     });
-    if (!res.ok) throw new Error('Lỗi khi lấy danh sách đánh giá');
+    if (!res.ok) throw new Error(await extractErrorMessage(res, 'Lỗi khi lấy danh sách đánh giá'));
     return res.json();
   },
 
@@ -56,7 +71,7 @@ export const reviewService = {
       headers: getHeaders(),
       body: JSON.stringify(data),
     });
-    if (!res.ok) throw new Error('Lỗi khi gửi đánh giá');
+    if (!res.ok) throw new Error(await extractErrorMessage(res, 'Lỗi khi gửi đánh giá'));
     return res.json();
   },
 
@@ -66,7 +81,7 @@ export const reviewService = {
       headers: getHeaders(),
       body: JSON.stringify(data),
     });
-    if (!res.ok) throw new Error('Lỗi khi cập nhật đánh giá');
+    if (!res.ok) throw new Error(await extractErrorMessage(res, 'Lỗi khi cập nhật đánh giá'));
     return res.json();
   },
 
@@ -75,7 +90,7 @@ export const reviewService = {
       method: 'DELETE',
       headers: getHeaders(),
     });
-    if (!res.ok) throw new Error('Lỗi khi xóa đánh giá');
+    if (!res.ok) throw new Error(await extractErrorMessage(res, 'Lỗi khi xóa đánh giá'));
     return res.json();
   }
 };

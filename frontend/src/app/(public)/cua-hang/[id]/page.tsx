@@ -16,7 +16,7 @@ import {
   StoreCertificates,
   StoreIntroduction,
   StoreProducts,
-  StoreLocation,
+  // StoreLocation, // Đã bỏ khối Vị trí cửa hàng (bản đồ placeholder) theo yêu cầu
   StoreReviews,
   RelatedStores,
 } from "@/components/store-detail";
@@ -133,7 +133,7 @@ export default async function StoreDetailPage({
             {store.certificates && store.certificates.length > 0 && (
               <StoreCertificates certificates={store.certificates} />
             )}
-            <StoreLocation address={store.address} />
+            {/* Đã ẩn khối Vị trí cửa hàng */}
           </div>
         </div>
 

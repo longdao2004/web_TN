@@ -5,6 +5,5 @@ export * from './StoreCertificates';
 export * from './StoreIntroduction';
 export * from './StoreFilters';
 export * from './StoreProducts';
-export * from './StoreLocation';
 export * from './StoreReviews';
 export * from './RelatedStores';

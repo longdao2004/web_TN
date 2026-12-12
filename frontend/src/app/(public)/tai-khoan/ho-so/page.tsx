@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { Button, Input, Card } from "@/components/ui";
 import { userService } from "@/services/user.service";
 import { UserProfile, UpdateProfileRequest } from "@/types/user";
 import { toast } from "sonner";
-import { Loader2, Camera, Lock } from "lucide-react";
+import { Loader2, Camera, Lock, MapPin } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth.store";
 
@@ -27,7 +28,7 @@ export default function ProfilePage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isDirty, setIsDirty] = useState(false);
 
-  // 🟢 Form Đổi mật khẩu
+  // Form Đổi mật khẩu
   const [passwordData, setPasswordData] = useState({
     oldPassword: "",
     newPassword: "",
@@ -113,7 +114,6 @@ export default function ProfilePage() {
       const formDataToSend = new FormData();
       formDataToSend.append("fullName", formData.fullName || "");
       formDataToSend.append("phone", formData.phone || "");
-      formDataToSend.append("address", formData.address || "");
       if (avatarFile) {
         formDataToSend.append("avatar", avatarFile);
       }
@@ -145,7 +145,7 @@ export default function ProfilePage() {
     }
   };
 
-  // 🟢 Hàm xử lý Đổi mật khẩu
+  // Hàm xử lý Đổi mật khẩu
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -302,15 +302,36 @@ export default function ProfilePage() {
             />
           </div>
 
-          {/* Address */}
+          {/* Address (Đồng bộ trực tiếp với Sổ địa chỉ chuẩn GHN) */}
           <div>
-            <Input
-              label="Địa chỉ"
-              value={formData.address}
-              onChange={(e) => handleChange("address", e.target.value)}
-              error={errors.address}
-              placeholder="Nhập địa chỉ nhận hàng (tùy chọn)"
-            />
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-sm font-medium text-gray-700">
+                Địa chỉ nhận hàng mặc định
+              </label>
+              <Link
+                href="/tai-khoan/dia-chi"
+                className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:underline"
+              >
+                {profile.address ? "Thay đổi địa chỉ (Chuẩn GHN) →" : "+ Thiết lập địa chỉ →"}
+              </Link>
+            </div>
+            <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-lg border border-gray-200 bg-gray-50 text-sm text-gray-700">
+              <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <span>
+                {profile.address ? (
+                  profile.address
+                ) : (
+                  <span className="text-gray-400">
+                    Chưa thiết lập địa chỉ nhận hàng. Hãy vào mục Địa chỉ để chọn Tỉnh/Quận/Phường chuẩn GHN.
+                  </span>
+                )}
+              </span>
+            </div>
+            {profile.address && !profile.shippingRegion && (
+              <p className="mt-1 text-xs text-amber-600">
+                Địa chỉ cũ chưa gắn mã khu vực GHN — bấm &quot;Thay đổi địa chỉ&quot; để chọn Tỉnh/Quận/Phường chuẩn 1 lần cho mọi đơn hàng sau.
+              </p>
+            )}
           </div>
 
           {/* Actions */}
@@ -343,7 +364,7 @@ export default function ProfilePage() {
         </form>
       </Card>
 
-      {/* 🟢 KHỐI 2: ĐỔI MẬT KHẨU TÀI KHOẢN */}
+      {/* KHỐI 2: ĐỔI MẬT KHẨU TÀI KHOẢN */}
       <Card className="p-6">
         <div className="flex items-center gap-2 mb-2">
           <Lock className="w-5 h-5 text-emerald-600" />

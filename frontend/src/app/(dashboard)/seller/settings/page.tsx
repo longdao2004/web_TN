@@ -3,6 +3,16 @@ import React, { useState, useEffect } from 'react';
 import { Save, UploadCloud, Eye, EyeOff, Loader2, ShieldCheck, KeyRound } from 'lucide-react';
 import { storeService } from '@/services/store.service';
 import { userService } from '@/services/user.service';
+import {
+  shippingService,
+  GhnProvince,
+  GhnDistrict,
+  GhnWard,
+} from '@/services/shipping.service';
+import {
+  composeFullAddress,
+  inferRegionFromLegacyAddress,
+} from '@/utils/shippingAddress';
 import { toast } from 'sonner';
 
 export default function SellerSettingsPage() {
@@ -15,6 +25,14 @@ export default function SellerSettingsPage() {
   const [address, setAddress] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Khu vực hành chính chuẩn GHN cho kho gửi hàng của cửa hàng
+  const [provinces, setProvinces] = useState<GhnProvince[]>([]);
+  const [districts, setDistricts] = useState<GhnDistrict[]>([]);
+  const [wards, setWards] = useState<GhnWard[]>([]);
+  const [selectedProvinceId, setSelectedProvinceId] = useState<number | ''>('');
+  const [selectedDistrictId, setSelectedDistrictId] = useState<number | ''>('');
+  const [selectedWardCode, setSelectedWardCode] = useState<string>('');
   
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string>('');
@@ -35,13 +53,36 @@ export default function SellerSettingsPage() {
     const fetchStoreData = async () => {
       setIsLoading(true);
       try {
-        const store = await storeService.getMyStore();
+        // Tải song song hồ sơ gian hàng & danh sách Tỉnh/TP chuẩn GHN
+        const [store, provList] = await Promise.all([
+          storeService.getMyStore(),
+          shippingService.getProvinces().catch(() => [] as GhnProvince[]),
+        ]);
+        setProvinces(provList);
         setStoreName(store.name);
         setDescription(store.description || '');
         setPhone(store.phone || '');
         setEmail(store.email || '');
         setWebsite(store.website || '');
-        setAddress(store.address || '');
+
+        // Khôi phục khu vực GHN đã lưu của cửa hàng (hoặc tự dò từ địa chỉ cũ)
+        if (store.shippingRegion) {
+          setSelectedProvinceId(store.shippingRegion.provinceId);
+          setSelectedDistrictId(store.shippingRegion.districtId);
+          setSelectedWardCode(store.shippingRegion.wardCode);
+          setAddress(store.shippingRegion.streetDetail || store.address || '');
+        } else {
+          setAddress(store.address || '');
+          if (store.address && provList.length > 0) {
+            const inferred = await inferRegionFromLegacyAddress(
+              store.address,
+              provList,
+            );
+            if (inferred?.provinceId) setSelectedProvinceId(inferred.provinceId);
+            if (inferred?.districtId) setSelectedDistrictId(inferred.districtId);
+            if (inferred?.wardCode) setSelectedWardCode(inferred.wardCode);
+          }
+        }
         
         if (store.logoUrl) {
           setLogoPreview(store.logoUrl);
@@ -59,6 +100,44 @@ export default function SellerSettingsPage() {
     fetchStoreData();
   }, []);
 
+  // Nạp Quận/Huyện khi chủ shop chọn Tỉnh/TP
+  useEffect(() => {
+    if (!selectedProvinceId) {
+      setDistricts([]);
+      return;
+    }
+    shippingService
+      .getDistricts(Number(selectedProvinceId))
+      .then(setDistricts)
+      .catch(() => setDistricts([]));
+  }, [selectedProvinceId]);
+
+  // Nạp Phường/Xã khi chủ shop chọn Quận/Huyện
+  useEffect(() => {
+    if (!selectedDistrictId) {
+      setWards([]);
+      return;
+    }
+    shippingService
+      .getWards(Number(selectedDistrictId))
+      .then(setWards)
+      .catch(() => setWards([]));
+  }, [selectedDistrictId]);
+
+  const handleProvinceChange = (value: string) => {
+    setSelectedProvinceId(value ? Number(value) : '');
+    setSelectedDistrictId('');
+    setSelectedWardCode('');
+    setDistricts([]);
+    setWards([]);
+  };
+
+  const handleDistrictChange = (value: string) => {
+    setSelectedDistrictId(value ? Number(value) : '');
+    setSelectedWardCode('');
+    setWards([]);
+  };
+
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -75,18 +154,36 @@ export default function SellerSettingsPage() {
     }
   };
 
-  // Lưu thông tin cửa hàng
+  // Lưu thông tin cửa hàng (kèm mã khu vực GHN của kho gửi hàng)
   const handleSave = async () => {
     try {
       setIsSaving(true);
-      
+
+      const pName = provinces.find(
+        (p) => p.provinceId === Number(selectedProvinceId),
+      )?.provinceName;
+      const dName = districts.find(
+        (d) => d.districtId === Number(selectedDistrictId),
+      )?.districtName;
+      const wName = wards.find((w) => w.wardCode === selectedWardCode)?.wardName;
+      const fullAddress = composeFullAddress(address, wName, dName, pName);
+
       const formData = new FormData();
       formData.append('name', storeName);
       formData.append('description', description);
       formData.append('phone', phone);
       formData.append('email', email);
       formData.append('website', website);
-      formData.append('address', address);
+      formData.append('address', fullAddress);
+
+      // Gửi kèm mã Quận/Phường GHN nếu chủ shop đã chọn đủ để tính cước ship chính xác từ kho shop
+      if (selectedProvinceId && selectedDistrictId && selectedWardCode) {
+        formData.append('provinceId', String(selectedProvinceId));
+        formData.append('districtId', String(selectedDistrictId));
+        formData.append('wardCode', selectedWardCode);
+        formData.append('streetDetail', address.trim());
+      }
+
       if (logoFile) {
         formData.append('logo', logoFile);
       }
@@ -219,17 +316,82 @@ export default function SellerSettingsPage() {
           <hr className="border-gray-100" />
 
           <div>
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">3. Thông tin Liên hệ & Địa chỉ</h2>
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">3. Thông tin Liên hệ & Địa chỉ kho gửi hàng</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              {/* 3 ô chọn khu vực kho gửi hàng chuẩn GHN để tính phí ship theo đúng khoảng cách */}
+              {provinces.length > 0 && (
+                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Tỉnh / Thành phố (Kho gửi)
+                    </label>
+                    <select
+                      value={selectedProvinceId}
+                      onChange={(e) => handleProvinceChange(e.target.value)}
+                      className="w-full h-11 px-3 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none"
+                    >
+                      <option value="">-- Chọn Tỉnh/TP --</option>
+                      {provinces.map((p) => (
+                        <option key={p.provinceId} value={p.provinceId}>
+                          {p.provinceName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Quận / Huyện
+                    </label>
+                    <select
+                      value={selectedDistrictId}
+                      disabled={!selectedProvinceId}
+                      onChange={(e) => handleDistrictChange(e.target.value)}
+                      className="w-full h-11 px-3 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none disabled:opacity-50"
+                    >
+                      <option value="">-- Chọn Quận/Huyện --</option>
+                      {districts.map((d) => (
+                        <option key={d.districtId} value={d.districtId}>
+                          {d.districtName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Phường / Xã
+                    </label>
+                    <select
+                      value={selectedWardCode}
+                      disabled={!selectedDistrictId}
+                      onChange={(e) => setSelectedWardCode(e.target.value)}
+                      className="w-full h-11 px-3 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none disabled:opacity-50"
+                    >
+                      <option value="">-- Chọn Phường/Xã --</option>
+                      {wards.map((w) => (
+                        <option key={w.wardCode} value={w.wardCode}>
+                          {w.wardName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <p className="sm:col-span-3 text-xs text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-lg px-3 py-2">
+                    GHN sẽ dựa vào khu vực kho gửi hàng này để tính cước vận chuyển chính xác tới địa chỉ của từng người mua.
+                  </p>
+                </div>
+              )}
+
               <div className="sm:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Địa chỉ vườn / Nơi canh tác <span className="text-red-500">*</span>
+                  Địa chỉ chi tiết vườn / kho gửi hàng <span className="text-red-500">*</span>
                 </label>
                 <input 
                   type="text" 
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="VD: Thôn 2, Xã Quý Sơn, Lục Ngạn, Bắc Giang"
+                  placeholder="VD: Số 12, Thôn 2, đường Xuân Thủy..."
                   className="w-full px-4 py-2.5 text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition" 
                 />
               </div>

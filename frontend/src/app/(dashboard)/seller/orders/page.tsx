@@ -42,8 +42,15 @@ export default function SellerOrdersPage() {
   const handleUpdateStatus = async (orderId: string, newStatus: string) => {
     try {
       setIsUpdating(true);
-      await orderService.updateOrderStatus(orderId, newStatus);
-      toast.success("Cập nhật trạng thái thành công!");
+      const updated = await orderService.updateOrderStatus(orderId, newStatus);
+      if (newStatus === "SHIPPING" && updated?.trackingCode) {
+        toast.success(
+          `Đã bàn giao vận chuyển GHN! Mã vận đơn: ${updated.trackingCode}`,
+          { duration: 6000 },
+        );
+      } else {
+        toast.success("Cập nhật trạng thái thành công!");
+      }
       setSelectedOrder(null); // Đóng popup
       fetchOrders(); // Tải lại danh sách đơn hàng cho mới
     } catch (error: any) {
@@ -130,7 +137,7 @@ export default function SellerOrdersPage() {
                           <span>
                             {formatOrderCode(order.id, order.createdAt)}
                           </span>
-                          {/* 🟢 Huy hiệu cảnh báo Admin nhắc nhở khẩn cấp */}
+                          {/* Huy hiệu cảnh báo Admin nhắc nhở khẩn cấp */}
                           {order.adminRemind &&
                             (order.status === "PENDING" ||
                               order.status === "PACKING") && (
@@ -150,7 +157,7 @@ export default function SellerOrdersPage() {
                         {order.receiverName || order.user?.fullName || "Khách Ẩn danh"}
                       </td>
 
-                      {/* 🟢 ĐÃ CẬP NHẬT: Hiển thị Tổng tiền khách thanh toán (180k) kèm ghi chú tiền ship */}
+                      {/* ĐÃ CẬP NHẬT: Hiển thị Tổng tiền khách thanh toán (180k) kèm ghi chú tiền ship */}
                       <td className="p-4">
                         <div className="font-bold text-emerald-600 text-base">
                           {Number(displayTotal).toLocaleString("vi-VN")}đ
@@ -230,6 +237,15 @@ export default function SellerOrdersPage() {
                   <MapPin className="w-4 h-4 text-gray-400" />{" "}
                   {selectedOrder.shippingAddress}
                 </p>
+                {selectedOrder.trackingCode && (
+                  <p className="text-sm text-emerald-700 flex items-center gap-2 pt-1 font-medium">
+                    <Truck className="w-4 h-4 text-emerald-600" />
+                    Mã vận đơn GHN:{" "}
+                    <span className="font-mono font-bold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                      {selectedOrder.trackingCode}
+                    </span>
+                  </p>
+                )}
               </div>
 
               {/* Thông báo Nhắc nhở khẩn cấp từ Quản trị viên */}
@@ -312,7 +328,7 @@ export default function SellerOrdersPage() {
                 </div>
               </div>
 
-              {/* 🟢 ĐÃ CẬP NHẬT: Bảng bóc tách tài chính 4 dòng minh bạch (Chuẩn Shopee) */}
+              {/* ĐÃ CẬP NHẬT: Bảng bóc tách tài chính 4 dòng minh bạch (Chuẩn Shopee) */}
               <div className="pt-4 border-t border-gray-100 space-y-2.5 text-sm bg-gray-50 p-4 rounded-xl border">
                 {/* 1. Tiền hàng nông sản */}
                 <div className="flex justify-between items-center text-gray-600">

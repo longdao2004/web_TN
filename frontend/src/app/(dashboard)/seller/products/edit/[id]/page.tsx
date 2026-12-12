@@ -29,6 +29,8 @@ export default function EditProductPage() {
 
   const [storeId, setStoreId] = useState("");
   const [categories, setCategories] = useState<any[]>([]);
+  const [moderationStatus, setModerationStatus] = useState<string>("APPROVED");
+  const [rejectReason, setRejectReason] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -64,6 +66,9 @@ export default function EditProductPage() {
           specification: latestBatch?.specification || "",
           storageCondition: latestBatch?.storageCondition || "",
         });
+
+        setModerationStatus(product.moderationStatus || (product.isActive === false ? "PENDING" : "APPROVED"));
+        setRejectReason(product.rejectReason || null);
 
         if (product.imageUrl) {
           setImagePreview(product.imageUrl);
@@ -116,7 +121,11 @@ export default function EditProductPage() {
       }
 
       await productService.updateProduct(id, apiData);
-      toast.success("Cập nhật sản phẩm thành công!");
+      toast.success(
+        moderationStatus === "REJECTED"
+          ? "Đã cập nhật và gửi lại sản phẩm chờ Quản trị viên kiểm duyệt!"
+          : "Cập nhật sản phẩm thành công!",
+      );
       router.push("/seller/products");
     } catch (error) {
       toast.error("Cập nhật thất bại. Vui lòng thử lại.");
@@ -144,6 +153,28 @@ export default function EditProductPage() {
           <p className="text-gray-500 mt-1">Thay đổi thông tin giới thiệu nông sản trên gian hàng</p>
         </div>
       </div>
+
+      {/* Thông báo trạng thái kiểm duyệt (nếu sản phẩm đang chờ duyệt hoặc bị Admin từ chối) */}
+      {moderationStatus === "REJECTED" && (
+        <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-800">
+          <p className="font-bold">Sản phẩm chưa được phê duyệt lên hệ thống</p>
+          <p className="mt-1">
+            <strong>Lý do từ Quản trị viên:</strong>{" "}
+            {rejectReason || "Thông tin sản phẩm chưa đầy đủ hoặc chưa hợp lệ."}
+          </p>
+          <p className="text-xs text-rose-600 mt-1.5">
+            Sau khi chỉnh sửa và bấm Lưu, sản phẩm sẽ tự động được gửi lại vào hàng chờ kiểm duyệt.
+          </p>
+        </div>
+      )}
+
+      {moderationStatus === "PENDING" && (
+        <div className="mb-6 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-800">
+          <p className="font-semibold">
+            Sản phẩm này đang chờ Quản trị viên kiểm duyệt trước khi hiển thị ra phía người mua.
+          </p>
+        </div>
+      )}
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="p-8 space-y-8">

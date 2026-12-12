@@ -44,6 +44,8 @@ export const storeService = {
       rating: item.rating !== undefined ? item.rating : 5,
       reviewsCount: item.reviewsCount !== undefined ? item.reviewsCount : 0,
       isFeatured: false,
+      isTrusted: Boolean(item.isTrusted),
+      trustMetrics: item.trustMetrics,
     }));
   },
 
@@ -68,6 +70,8 @@ export const storeService = {
       rating: item.rating !== undefined ? item.rating : 5,
       reviewsCount: item.reviewsCount !== undefined ? item.reviewsCount : 0,
       isFeatured: false,
+      isTrusted: Boolean(item.isTrusted),
+      trustMetrics: item.trustMetrics,
       joinDate: item.createdAt ? new Date(item.createdAt).toLocaleDateString('vi-VN') : 'Đang cập nhật',
     };
   },

@@ -170,7 +170,7 @@ export const NotificationPopover = () => {
     }
 
     // 2b. Trường hợp gian hàng ĐƯỢC PHÊ DUYỆT thành SELLER
-    // 🟢 CHỈ thông báo cho tài khoản BUYER đã từng nộp đơn đăng ký gian hàng và nay được Admin duyệt lên SELLER
+    // CHỈ thông báo cho tài khoản BUYER đã từng nộp đơn đăng ký gian hàng và nay được Admin duyệt lên SELLER
     if (user?.role === "SELLER" && user?.id) {
       const pendingKey = `store_pending_approval_${user.id}`;
       const wasPending = localStorage.getItem(pendingKey);

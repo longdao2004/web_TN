@@ -41,7 +41,10 @@ export default function SellerBatchesPage() {
     try {
       setIsLoading(true);
       const store = await storeService.getMyStore();
-      const prods = await productService.getProducts({ storeId: store.id });
+      const prods = await productService.getProducts({
+        storeId: store.id,
+        includeUnapproved: true,
+      });
       setProducts(prods);
       let allBatches: any[] = [];
       prods.forEach((p: any) => {
