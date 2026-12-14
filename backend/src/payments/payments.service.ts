@@ -17,6 +17,16 @@ export class PaymentsService {
     private configService: ConfigService,
   ) {}
 
+  // Định dạng mã đơn hàng AGRI-YYMMDD-XXXX đồng bộ hoàn toàn với giao diện Website
+  private formatOrderCode(orderId: string, createdAt?: Date | string): string {
+    const d = createdAt ? new Date(createdAt) : new Date();
+    const yy = String(d.getFullYear()).slice(-2);
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const suffix = String(orderId).replace(/-/g, '').toUpperCase().slice(0, 4);
+    return `AGRI-${yy}${mm}${dd}-${suffix}`;
+  }
+
   /**
    * Tạo URL thanh toán VNPay hoặc xác nhận COD (Hỗ trợ Đa gian hàng / Tách nhiều đơn hàng)
    */
@@ -90,12 +100,12 @@ export class PaymentsService {
         );
       }
 
-      // Tạo mã giao dịch tham chiếu duy nhất cho phiên thanh toán VNPay này
-      // Nếu có 1 đơn, dùng orderId. Nếu nhiều đơn, sinh mã duy nhất PAY_{timestamp}_{random}
+      // Đồng bộ mã đơn hiển thị trên cổng VNPay với mã đơn AGRI-YYMMDD-XXXX của website
+      // Nếu mua gộp nhiều cửa hàng, tạo mã phiên thanh toán gộp AGRI-GOP-XXXXXX
       const txnRef =
         orders.length === 1
-          ? orders[0].id
-          : `PAY_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+          ? this.formatOrderCode(orders[0].id, orders[0].createdAt)
+          : `AGRI-GOP-${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 100)}`;
 
       // Tính tổng tiền thanh toán của tất cả các đơn hàng con
       const totalAmount = orders.reduce((sum, ord) => sum + ord.totalAmount, 0);
