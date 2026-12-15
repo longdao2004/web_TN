@@ -38,6 +38,13 @@ export class ProductBatchesService {
     // 3. Kiểm tra tính hợp lệ của ngày thu hoạch, hạn sử dụng, số lượng và giá bán
     const harvestDate = new Date(createProductBatchDto.harvestDate);
     const expiryDate = new Date(createProductBatchDto.expiryDate);
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
+    if (harvestDate.getTime() > endOfToday.getTime()) {
+      throw new BadRequestException(
+        'Ngày thu hoạch không được lớn hơn ngày hôm nay!',
+      );
+    }
     if (expiryDate.getTime() <= harvestDate.getTime()) {
       throw new BadRequestException(
         'Hạn sử dụng của lô hàng phải lớn hơn ngày thu hoạch!',
@@ -105,6 +112,13 @@ export class ProductBatchesService {
     // Kiểm tra lại ràng buộc ngày, tồn kho và giá bán sau khi cập nhật
     const nextHarvest = updateData.harvestDate || batch.harvestDate;
     const nextExpiry = updateData.expiryDate || batch.expiryDate;
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
+    if (new Date(nextHarvest).getTime() > endOfToday.getTime()) {
+      throw new BadRequestException(
+        'Ngày thu hoạch không được lớn hơn ngày hôm nay!',
+      );
+    }
     if (new Date(nextExpiry).getTime() <= new Date(nextHarvest).getTime()) {
       throw new BadRequestException(
         'Hạn sử dụng của lô hàng phải lớn hơn ngày thu hoạch!',
