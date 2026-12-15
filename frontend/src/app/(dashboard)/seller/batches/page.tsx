@@ -108,8 +108,8 @@ export default function SellerBatchesPage() {
       setIsSubmitting(true);
       await batchService.createBatch({
         productId: formData.productId,
-        harvestDate: new Date(formData.harvestDate).toISOString(),
-        expiryDate: new Date(formData.expiryDate).toISOString(),
+        harvestDate: new Date(`${formData.harvestDate}T00:00:00`).toISOString(),
+        expiryDate: new Date(`${formData.expiryDate}T23:59:59`).toISOString(),
         quantity: Number(formData.quantity),
         price: Number(formData.price),
       });
@@ -177,8 +177,8 @@ export default function SellerBatchesPage() {
       }
 
       await batchService.updateBatch(editingBatch.id, {
-        harvestDate: new Date(editFormData.harvestDate).toISOString(),
-        expiryDate: new Date(editFormData.expiryDate).toISOString(),
+        harvestDate: new Date(`${editFormData.harvestDate}T00:00:00`).toISOString(),
+        expiryDate: new Date(`${editFormData.expiryDate}T23:59:59`).toISOString(),
         quantity: Number(editFormData.quantity),
         price: newPrice,
         originalPrice: sendOriginalPrice,
@@ -215,11 +215,13 @@ export default function SellerBatchesPage() {
     }
   };
 
-  // 6. Tính trạng thái lô hàng
+  // 6. Tính trạng thái lô hàng theo ngày dương lịch (đồng bộ với phía Người mua)
   const getStatusStyle = (stock: number, expiry: string) => {
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
     const expDate = new Date(expiry);
-    const daysLeft = Math.floor(
+    expDate.setHours(0, 0, 0, 0);
+    const daysLeft = Math.round(
       (expDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
     );
 

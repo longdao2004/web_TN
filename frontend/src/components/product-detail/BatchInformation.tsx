@@ -9,11 +9,22 @@ interface BatchInformationProps {
 }
 
 export const BatchInformation = ({ batch, productName }: BatchInformationProps) => {
-  // 1. Tính toán số ngày còn lại đến khi hết hạn
+  // 1. Tính toán số ngày còn lại theo ngày dương lịch (đồng bộ với Kênh Người bán)
   const expiryTime = batch?.expiryDate ? new Date(batch.expiryDate).getTime() : 0;
   const now = Date.now();
   const isExpired = expiryTime > 0 && expiryTime <= now;
-  const daysLeft = expiryTime > 0 ? Math.ceil((expiryTime - now) / (1000 * 60 * 60 * 24)) : 0;
+
+  let daysLeft = 0;
+  if (batch?.expiryDate) {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const expDayStart = new Date(batch.expiryDate);
+    expDayStart.setHours(0, 0, 0, 0);
+    daysLeft = Math.max(
+      0,
+      Math.round((expDayStart.getTime() - todayStart.getTime()) / (1000 * 60 * 60 * 24)),
+    );
+  }
 
   return (
     <div
