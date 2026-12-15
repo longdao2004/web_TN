@@ -275,6 +275,14 @@ export class CertificatesService {
     }
 
     const parsed = parseCertificate(certificate);
+
+    // Nếu chứng nhận đã bị từ chối, bắt buộc Seller cập nhật/gửi lại trước khi Admin kiểm duyệt tiếp
+    if (parsed.moderationStatus === 'REJECTED') {
+      throw new BadRequestException(
+        'Chứng nhận này đã bị từ chối. Vui lòng chờ người bán chỉnh sửa và gửi duyệt lại!',
+      );
+    }
+
     const isApproved = action === 'APPROVE';
     const nextPackedName = packCertificateName(
       parsed.name,

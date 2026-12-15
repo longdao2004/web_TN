@@ -475,6 +475,14 @@ export class ProductsService {
       throw new NotFoundException('Sản phẩm không tồn tại!');
     }
 
+    // Nếu sản phẩm đã bị từ chối, Admin không thể kiểm duyệt tiếp cho tới khi Seller chỉnh sửa & gửi lại
+    const currentStatus = formatProductModeration(product).moderationStatus;
+    if (currentStatus === 'REJECTED') {
+      throw new BadRequestException(
+        'Sản phẩm này đã bị từ chối. Vui lòng chờ người bán chỉnh sửa và gửi duyệt lại!',
+      );
+    }
+
     if (action !== 'APPROVE' && action !== 'REJECT') {
       throw new BadRequestException('Hành động kiểm duyệt không hợp lệ!');
     }
