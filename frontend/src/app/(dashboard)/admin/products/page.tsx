@@ -477,21 +477,28 @@ export default function AdminProductsModerationPage() {
                   filteredCerts.map((cert) => (
                     <tr key={cert.id} className="hover:bg-gray-50/70 transition">
                       <td className="p-4">
-                        <button
-                          type="button"
-                          onClick={() => setZoomImageUrl(cert.imageUrl)}
-                          className="relative group w-14 h-14 rounded-xl overflow-hidden border border-gray-200 block cursor-pointer"
-                          title="Bấm xem ảnh lớn"
-                        >
-                          <img
-                            src={cert.imageUrl}
-                            alt={cert.name}
-                            className="w-full h-full object-cover"
-                          />
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
-                            <Eye className="w-4 h-4 text-white" />
+                        {/* Chỉ render thẻ <img> khi imageUrl có giá trị hợp lệ để tránh lỗi Next.js src="" */}
+                        {cert.imageUrl?.trim() ? (
+                          <button
+                            type="button"
+                            onClick={() => setZoomImageUrl(cert.imageUrl)}
+                            className="relative group w-14 h-14 rounded-xl overflow-hidden border border-gray-200 block cursor-pointer"
+                            title="Bấm xem ảnh lớn"
+                          >
+                            <img
+                              src={cert.imageUrl}
+                              alt={cert.name}
+                              className="w-full h-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                              <Eye className="w-4 h-4 text-white" />
+                            </div>
+                          </button>
+                        ) : (
+                          <div className="w-14 h-14 rounded-xl border border-dashed border-gray-200 bg-gray-50 flex items-center justify-center text-[10px] text-gray-400 text-center px-1">
+                            Chưa có ảnh
                           </div>
-                        </button>
+                        )}
                       </td>
 
                       <td className="p-4">
@@ -685,54 +692,83 @@ export default function AdminProductsModerationPage() {
                 </div>
               )}
 
-              <div className="border-t border-gray-100 pt-4 space-y-2.5">
-                <label className="block text-xs font-semibold text-gray-700 uppercase flex items-center gap-1.5">
-                  <AlertCircle className="w-4 h-4 text-rose-500" />
-                  Lý do từ chối (bắt buộc nếu chọn Từ chối)
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {QUICK_PRODUCT_REASONS.map((reason) => (
-                    <button
-                      key={reason}
-                      type="button"
-                      onClick={() => setRejectReason(reason)}
-                      className="text-[11px] px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-rose-50 hover:text-rose-700 text-gray-600 transition cursor-pointer"
-                    >
-                      + {reason}
-                    </button>
-                  ))}
+              {/* Nếu đã bị từ chối: chỉ hiển thị lý do từ chối và yêu cầu chờ Seller gửi lại */}
+              {selectedProduct.moderationStatus === "REJECTED" ? (
+                <div className="border-t border-gray-100 pt-4">
+                  <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 space-y-1.5">
+                    <p className="text-xs font-bold text-rose-700 uppercase flex items-center gap-1.5">
+                      <XCircle className="w-4 h-4" />
+                      Đã từ chối — Chờ người bán chỉnh sửa và gửi duyệt lại
+                    </p>
+                    <p className="text-sm text-rose-900">
+                      <span className="font-semibold">Lý do: </span>
+                      {selectedProduct.rejectReason || "Chưa ghi rõ lý do"}
+                    </p>
+                  </div>
                 </div>
-                <textarea
-                  rows={2}
-                  value={rejectReason}
-                  onChange={(e) => setRejectReason(e.target.value)}
-                  placeholder="Nhập rõ thông tin còn thiếu hoặc sai để người bán chỉnh sửa..."
-                  className="w-full p-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400 resize-none"
-                />
-              </div>
+              ) : (
+                <div className="border-t border-gray-100 pt-4 space-y-2.5">
+                  <label className="block text-xs font-semibold text-gray-700 uppercase flex items-center gap-1.5">
+                    <AlertCircle className="w-4 h-4 text-rose-500" />
+                    Lý do từ chối (bắt buộc nếu chọn Từ chối)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {QUICK_PRODUCT_REASONS.map((reason) => (
+                      <button
+                        key={reason}
+                        type="button"
+                        onClick={() => setRejectReason(reason)}
+                        className="text-[11px] px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-rose-50 hover:text-rose-700 text-gray-600 transition cursor-pointer"
+                      >
+                        + {reason}
+                      </button>
+                    ))}
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value)}
+                    placeholder="Nhập rõ thông tin còn thiếu hoặc sai để người bán chỉnh sửa..."
+                    className="w-full p-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400 resize-none"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="p-4 border-t border-gray-100 bg-gray-50 flex flex-wrap justify-end gap-3">
-              <button
-                onClick={() => handleModerateProduct("REJECT")}
-                disabled={isSubmitting}
-                className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-100 text-rose-700 hover:bg-rose-200 transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
-              >
-                <XCircle className="w-4 h-4" />
-                {selectedProduct.moderationStatus === "APPROVED"
-                  ? "Gỡ khỏi sàn (Từ chối)"
-                  : "Từ chối sản phẩm"}
-              </button>
-
-              {selectedProduct.moderationStatus !== "APPROVED" && (
+              {/* Đã bị từ chối -> bỏ hoàn toàn nút kiểm duyệt, chỉ giữ nút Đóng */}
+              {selectedProduct.moderationStatus === "REJECTED" ? (
                 <button
-                  onClick={() => handleModerateProduct("APPROVE")}
-                  disabled={isSubmitting}
-                  className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                  type="button"
+                  onClick={() => setSelectedProduct(null)}
+                  className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-gray-200 text-gray-700 hover:bg-gray-300 transition cursor-pointer"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
-                  Phê duyệt lên hệ thống
+                  Đóng
                 </button>
+              ) : (
+                <>
+                  <button
+                    onClick={() => handleModerateProduct("REJECT")}
+                    disabled={isSubmitting}
+                    className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-100 text-rose-700 hover:bg-rose-200 transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                  >
+                    <XCircle className="w-4 h-4" />
+                    {selectedProduct.moderationStatus === "APPROVED"
+                      ? "Gỡ khỏi sàn (Từ chối)"
+                      : "Từ chối sản phẩm"}
+                  </button>
+
+                  {selectedProduct.moderationStatus !== "APPROVED" && (
+                    <button
+                      onClick={() => handleModerateProduct("APPROVE")}
+                      disabled={isSubmitting}
+                      className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      Phê duyệt lên hệ thống
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -763,15 +799,23 @@ export default function AdminProductsModerationPage() {
             <div className="p-5 overflow-y-auto space-y-4 text-sm">
               {/* Ảnh giấy chứng nhận thật (bấm để xem toàn màn hình) */}
               <div className="bg-gray-50 rounded-xl p-3 border border-gray-200 text-center">
-                <img
-                  src={selectedCert.imageUrl}
-                  alt={selectedCert.name}
-                  onClick={() => setZoomImageUrl(selectedCert.imageUrl)}
-                  className="max-h-64 mx-auto rounded-lg object-contain cursor-zoom-in"
-                />
-                <p className="text-[11px] text-gray-400 mt-2">
-                  Bấm vào ảnh để phóng to kiểm tra dấu mộc & số hiệu
-                </p>
+                {selectedCert.imageUrl?.trim() ? (
+                  <>
+                    <img
+                      src={selectedCert.imageUrl}
+                      alt={selectedCert.name}
+                      onClick={() => setZoomImageUrl(selectedCert.imageUrl)}
+                      className="max-h-64 mx-auto rounded-lg object-contain cursor-zoom-in"
+                    />
+                    <p className="text-[11px] text-gray-400 mt-2">
+                      Bấm vào ảnh để phóng to kiểm tra dấu mộc & số hiệu
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-gray-400 py-6">
+                    Chứng nhận này chưa có ảnh đính kèm.
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-xs bg-emerald-50/50 p-4 rounded-xl border border-emerald-100">
@@ -807,54 +851,83 @@ export default function AdminProductsModerationPage() {
                 </div>
               </div>
 
-              <div className="border-t border-gray-100 pt-4 space-y-2.5">
-                <label className="block text-xs font-semibold text-gray-700 uppercase flex items-center gap-1.5">
-                  <AlertCircle className="w-4 h-4 text-rose-500" />
-                  Lý do từ chối (bắt buộc nếu chọn Từ chối)
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {QUICK_CERT_REASONS.map((reason) => (
-                    <button
-                      key={reason}
-                      type="button"
-                      onClick={() => setCertRejectReason(reason)}
-                      className="text-[11px] px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-rose-50 hover:text-rose-700 text-gray-600 transition cursor-pointer"
-                    >
-                      + {reason}
-                    </button>
-                  ))}
+              {/* Nếu đã bị từ chối: chỉ hiển thị lý do từ chối và yêu cầu chờ Seller gửi lại */}
+              {selectedCert.moderationStatus === "REJECTED" ? (
+                <div className="border-t border-gray-100 pt-4">
+                  <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 space-y-1.5">
+                    <p className="text-xs font-bold text-rose-700 uppercase flex items-center gap-1.5">
+                      <XCircle className="w-4 h-4" />
+                      Đã từ chối — Chờ người bán cập nhật và gửi duyệt lại
+                    </p>
+                    <p className="text-sm text-rose-900">
+                      <span className="font-semibold">Lý do: </span>
+                      {selectedCert.rejectReason || "Chưa ghi rõ lý do"}
+                    </p>
+                  </div>
                 </div>
-                <textarea
-                  rows={2}
-                  value={certRejectReason}
-                  onChange={(e) => setCertRejectReason(e.target.value)}
-                  placeholder="Nhập lý do từ chối để người bán tải lại ảnh/thông tin chính xác..."
-                  className="w-full p-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400 resize-none"
-                />
-              </div>
+              ) : (
+                <div className="border-t border-gray-100 pt-4 space-y-2.5">
+                  <label className="block text-xs font-semibold text-gray-700 uppercase flex items-center gap-1.5">
+                    <AlertCircle className="w-4 h-4 text-rose-500" />
+                    Lý do từ chối (bắt buộc nếu chọn Từ chối)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {QUICK_CERT_REASONS.map((reason) => (
+                      <button
+                        key={reason}
+                        type="button"
+                        onClick={() => setCertRejectReason(reason)}
+                        className="text-[11px] px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-rose-50 hover:text-rose-700 text-gray-600 transition cursor-pointer"
+                      >
+                        + {reason}
+                      </button>
+                    ))}
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={certRejectReason}
+                    onChange={(e) => setCertRejectReason(e.target.value)}
+                    placeholder="Nhập lý do từ chối để người bán tải lại ảnh/thông tin chính xác..."
+                    className="w-full p-3 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400 resize-none"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="p-4 border-t border-gray-100 bg-gray-50 flex flex-wrap justify-end gap-3">
-              <button
-                onClick={() => handleModerateCert("REJECT")}
-                disabled={isSubmitting}
-                className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-100 text-rose-700 hover:bg-rose-200 transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
-              >
-                <XCircle className="w-4 h-4" />
-                {selectedCert.moderationStatus === "APPROVED"
-                  ? "Thu hồi / Từ chối"
-                  : "Từ chối chứng nhận"}
-              </button>
-
-              {selectedCert.moderationStatus !== "APPROVED" && (
+              {/* Đã bị từ chối -> bỏ hoàn toàn nút kiểm duyệt, chỉ giữ nút Đóng */}
+              {selectedCert.moderationStatus === "REJECTED" ? (
                 <button
-                  onClick={() => handleModerateCert("APPROVE")}
-                  disabled={isSubmitting}
-                  className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                  type="button"
+                  onClick={() => setSelectedCert(null)}
+                  className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-gray-200 text-gray-700 hover:bg-gray-300 transition cursor-pointer"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
-                  Phê duyệt chứng nhận
+                  Đóng
                 </button>
+              ) : (
+                <>
+                  <button
+                    onClick={() => handleModerateCert("REJECT")}
+                    disabled={isSubmitting}
+                    className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-100 text-rose-700 hover:bg-rose-200 transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                  >
+                    <XCircle className="w-4 h-4" />
+                    {selectedCert.moderationStatus === "APPROVED"
+                      ? "Thu hồi / Từ chối"
+                      : "Từ chối chứng nhận"}
+                  </button>
+
+                  {selectedCert.moderationStatus !== "APPROVED" && (
+                    <button
+                      onClick={() => handleModerateCert("APPROVE")}
+                      disabled={isSubmitting}
+                      className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      Phê duyệt chứng nhận
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
