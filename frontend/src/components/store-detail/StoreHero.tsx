@@ -7,7 +7,6 @@ import {
   Calendar,
   Star,
   Package,
-  ExternalLink,
 } from "lucide-react";
 import { StoreActionButtons } from "./StoreActionButtons";
 import { TrustedStoreBadge } from "@/components/ui/TrustedStoreBadge";
@@ -132,20 +131,7 @@ export const StoreHero = ({ store }: StoreHeroProps) => {
           {/* Hiển thị đầy đủ địa chỉ nhà vườn / kho gửi hàng mà người bán đã cài đặt */}
           <div className="sm:col-span-2 flex items-start gap-2 pt-1 border-t border-gray-100">
             <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span>{store.address || "Đang cập nhật địa chỉ"}</span>
-              {hasAddress && (
-                <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.address)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 hover:underline"
-                >
-                  Xem bản đồ
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
-            </div>
+            <span>{store.address || "Đang cập nhật địa chỉ"}</span>
           </div>
         </div>
 
