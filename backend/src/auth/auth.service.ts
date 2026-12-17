@@ -23,11 +23,24 @@ export class AuthService {
    * ĐĂNG KÝ BẰNG EMAIL
    */
   async register(registerDto: RegisterDto) {
+    // Chuẩn hóa email chữ thường và kiểm tra trùng email + số điện thoại trước khi tạo tài khoản
+    const email = registerDto.email.trim().toLowerCase();
+    const phone = registerDto.phone?.trim() || undefined;
+
     const existingUser = await this.prisma.user.findUnique({
-      where: { email: registerDto.email },
+      where: { email },
     });
     if (existingUser) {
       throw new BadRequestException('Email này đã được sử dụng!');
+    }
+
+    if (phone) {
+      const existingPhone = await this.prisma.user.findUnique({
+        where: { phone },
+      });
+      if (existingPhone) {
+        throw new BadRequestException('Số điện thoại này đã được sử dụng!');
+      }
     }
 
     const saltRounds = 10;
@@ -35,11 +48,11 @@ export class AuthService {
 
     const user = await this.prisma.user.create({
       data: {
-        email: registerDto.email,
+        email,
         password: hashedPassword,
-        fullName: registerDto.fullName,
+        fullName: registerDto.fullName.trim(),
         role: 'BUYER',
-        phone: registerDto.phone,
+        phone,
       },
     });
 
@@ -121,8 +134,9 @@ export class AuthService {
    * ĐĂNG NHẬP BẰNG EMAIL
    */
   async login(loginDto: LoginDto) {
+    const email = loginDto.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
-      where: { email: loginDto.email },
+      where: { email },
       include: {
         store: {
           select: { id: true, deletedAt: true },
@@ -169,9 +183,11 @@ export class AuthService {
       throw new BadRequestException('Không tìm thấy dữ liệu từ Google');
     }
 
-    // Kiểm tra xem user đã tồn tại chưa
-    let user = await this.prisma.user.findUnique({
-      where: { email: reqUser.email },
+    // Kiểm tra xem user đã tồn tại chưa (kèm store để trả đồng bộ trường hasStore như login thường)
+    const normalizedEmail = String(reqUser.email || '').trim().toLowerCase();
+    let user: any = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      include: { store: { select: { id: true, deletedAt: true } } },
     });
 
     if (user && user.deletedAt !== null) {
@@ -211,6 +227,7 @@ export class AuthService {
         email: user.email,
         fullName: user.fullName,
         role: user.role,
+        hasStore: Boolean(user.store && user.store.deletedAt === null),
       },
     };
   }
@@ -219,8 +236,9 @@ export class AuthService {
    * QUÊN MẬT KHẨU
    */
   async forgotPassword(forgotPasswordDto: ForgotPasswordDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { email: forgotPasswordDto.email },
+    const email = forgotPasswordDto.email.trim().toLowerCase();
+    const user = await this.prisma.user.findFirst({
+      where: { email, deletedAt: null },
     });
 
     if (!user) {
@@ -256,9 +274,10 @@ export class AuthService {
    * ĐẶT LẠI MẬT KHẨU
    */
   async resetPassword(resetPasswordDto: ResetPasswordDto) {
-    // Tìm user sở hữu token và token còn hạn
+    // Tìm user chưa bị khóa mềm sở hữu token còn hạn
     const user = await this.prisma.user.findFirst({
       where: {
+        deletedAt: null,
         resetPasswordToken: resetPasswordDto.token,
         resetPasswordExpires: { gt: new Date() }, // Điều kiện: Hạn phải lớn hơn thời gian hiện tại
       },

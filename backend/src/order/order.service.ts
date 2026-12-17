@@ -18,15 +18,15 @@ export class OrderService {
     private shippingService: ShippingService,
   ) {}
 
-  // Gắn tên người nhận & mã địa chỉ GHN vào chuỗi lưu trữ (không cần thay đổi DB Schema)
+  // Gắn tên người nhận & mã địa chỉ GHN vào chuỗi lưu trữ (lọc bỏ ký tự '||' từ input người dùng để chống chèn metadata giả)
   private buildStoredAddress(
     shippingAddress: string,
     receiverName?: string,
     toDistrictId?: number,
     toWardCode?: string,
   ) {
-    let stored = (shippingAddress || '').trim();
-    const cleanName = (receiverName || '').trim();
+    let stored = (shippingAddress || '').replace(/\|\|/g, ' ').trim();
+    const cleanName = (receiverName || '').replace(/\|\|/g, ' ').trim();
     if (cleanName) {
       stored += ` || [RECEIVER_NAME]:${cleanName}`;
     }
@@ -139,15 +139,20 @@ export class OrderService {
       }
 
       const price = latestBatch.price;
-      const shippingFee = Number(dto.shippingFee) || 0; // Phí vận chuyển (mặc định 0đ)
+      const rawShippingFee = Number(dto.shippingFee) || 0;
+      if (rawShippingFee < 0) {
+        throw new BadRequestException('Phí vận chuyển không được âm!');
+      }
+      const shippingFee = Math.round(rawShippingFee); // Phí vận chuyển hợp lệ >= 0đ
       const totalAmount = price * quantity + shippingFee; // Tổng tiền = Tiền hàng + Phí ship
 
       return this.prisma.$transaction(async (tx) => {
-        // 1. Kiểm tra lại tồn kho trong transaction
-        const currentBatch = await tx.productBatch.findUnique({
-          where: { id: latestBatch.id },
+        // 1. Trừ kho nguyên tử có điều kiện (quantity >= quantity) để chống bán âm tồn kho khi nhiều người đặt cùng lúc
+        const decremented = await tx.productBatch.updateMany({
+          where: { id: latestBatch.id, quantity: { gte: quantity } },
+          data: { quantity: { decrement: quantity } },
         });
-        if (!currentBatch || currentBatch.quantity < quantity) {
+        if (decremented.count === 0) {
           throw new BadRequestException('Sản phẩm vừa hết hàng, vui lòng thử lại!');
         }
 
@@ -179,13 +184,7 @@ export class OrderService {
           },
         });
 
-        // 3. Trừ kho nguyên tử (Atomic decrement chống overselling)
-        await tx.productBatch.update({
-          where: { id: latestBatch.id },
-          data: { quantity: { decrement: quantity } },
-        });
-
-        // 4. Tăng số lượng đã bán
+        // 3. Tăng số lượng đã bán
         await tx.product.update({
           where: { id: product.id },
           data: { soldCount: { increment: quantity } },
@@ -302,15 +301,42 @@ export class OrderService {
           validatedItems.push({ item, latestBatch });
         }
 
-        // Phí vận chuyển cho từng cửa hàng: Ưu tiên lấy phí riêng theo từng storeId nếu có
+        // Phí vận chuyển cho từng cửa hàng: Kiểm tra chặt >= 0 và làm tròn số nguyên chống giả mạo phí ship âm
         let storeShippingFee = 0;
         if (dto.storeShippingFees && dto.storeShippingFees[storeId] !== undefined) {
-          storeShippingFee = Number(dto.storeShippingFees[storeId]) || 0;
+          const parsedFee = Number(dto.storeShippingFees[storeId]);
+          if (Number.isNaN(parsedFee) || parsedFee < 0) {
+            throw new BadRequestException('Phí vận chuyển của cửa hàng không hợp lệ!');
+          }
+          storeShippingFee = Math.round(parsedFee);
         } else {
+          const rawTotalShipping = Number(dto.shippingFee) || 0;
+          if (rawTotalShipping < 0) {
+            throw new BadRequestException('Phí vận chuyển không được âm!');
+          }
           const storeCount = Object.keys(itemsByStore).length;
-          storeShippingFee = storeCount > 0 ? (Number(dto.shippingFee) || 0) / storeCount : 0;
+          storeShippingFee =
+            storeCount > 0 ? Math.round(rawTotalShipping / storeCount) : 0;
         }
         const finalStoreTotal = storeTotal + storeShippingFee;
+
+        // Trừ tồn kho nguyên tử có điều kiện (quantity >= item.quantity) trước khi tạo đơn để chống overselling
+        for (const { item, latestBatch } of validatedItems) {
+          const decremented = await tx.productBatch.updateMany({
+            where: { id: latestBatch.id, quantity: { gte: item.quantity } },
+            data: { quantity: { decrement: item.quantity } },
+          });
+          if (decremented.count === 0) {
+            throw new BadRequestException(
+              `Sản phẩm "${item.product?.name || 'nông sản'}" vừa không đủ tồn kho, vui lòng kiểm tra lại giỏ hàng!`,
+            );
+          }
+
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { soldCount: { increment: item.quantity } },
+          });
+        }
 
         // Tạo đơn hàng riêng cho từng Store dựa trên dữ liệu lô đã xác thực trong Transaction
         const order = await tx.order.create({
@@ -337,19 +363,6 @@ export class OrderService {
             },
           },
         });
-
-        // Trừ tồn kho và tăng soldCount nguyên tử cho từng sản phẩm
-        for (const { item, latestBatch } of validatedItems) {
-          await tx.productBatch.update({
-            where: { id: latestBatch.id },
-            data: { quantity: { decrement: item.quantity } },
-          });
-
-          await tx.product.update({
-            where: { id: item.productId },
-            data: { soldCount: { increment: item.quantity } },
-          });
-        }
 
         createdOrders.push(order);
         grandTotal += finalStoreTotal;
@@ -398,7 +411,7 @@ export class OrderService {
       const orders = await this.prisma.order.findMany({
         orderBy: { createdAt: 'desc' },
         include: {
-          store: { select: { id: true, name: true, logoUrl: true } },
+          store: { select: { id: true, name: true, logoUrl: true, phone: true } },
           user: { select: { fullName: true, phone: true } },
           payment: true, // <-- Bổ sung dòng này để Admin theo dõi phương thức thanh toán COD / VNPay
           items: {
@@ -575,10 +588,17 @@ export class OrderService {
       return cancelledOrder;
     }
 
-    // 4. XỬ LÝ HOÀN THÀNH ĐƠN (COMPLETED): Tự động đánh dấu thanh toán COD thành công
+    // 4. CHẶN XỬ LÝ ĐƠN VNPAY CHƯA THANH TOÁN: Không cho xác nhận/giao hàng/hoàn thành đơn VNPay khi khách chưa trả tiền
+    if (order.payment?.provider === 'VNPAY' && !order.payment?.isSuccess) {
+      throw new BadRequestException(
+        'Đơn hàng thanh toán trực tuyến VNPay này chưa được thanh toán thành công, không thể chuyển trạng thái giao hàng!',
+      );
+    }
+
+    // 4B. XỬ LÝ HOÀN THÀNH ĐƠN (COMPLETED): Chỉ tự động đánh dấu thanh toán thành công cho đơn COD (không áp dụng cho VNPay)
     if (status === OrderStatus.COMPLETED) {
       await this.prisma.payment.updateMany({
-        where: { orderId: orderId, isSuccess: false },
+        where: { orderId: orderId, provider: 'COD', isSuccess: false },
         data: { isSuccess: true, paymentDate: new Date() },
       });
     }
@@ -643,7 +663,15 @@ export class OrderService {
       where: { id: orderId },
       include: {
         user: { select: { fullName: true, phone: true } },
-        store: { select: { id: true, name: true, logoUrl: true, ownerId: true } },
+        store: {
+          select: {
+            id: true,
+            name: true,
+            logoUrl: true,
+            address: true,
+            ownerId: true,
+          },
+        },
         payment: { select: { provider: true, isSuccess: true, paymentDate: true } },
         items: {
           include: {
@@ -664,7 +692,16 @@ export class OrderService {
       throw new ForbiddenException('Bạn không có quyền xem đơn hàng này');
     }
 
-    return this.parseCancelInfo(order);
+    const parsed = this.parseCancelInfo(order);
+    return {
+      ...parsed,
+      store: parsed.store
+        ? {
+            ...parsed.store,
+            address: parseStoreAddress((parsed.store as any).address).address,
+          }
+        : parsed.store,
+    };
   }
 
   // Người mua hủy đơn (Chống Race Condition hoàn kho 2 lần)

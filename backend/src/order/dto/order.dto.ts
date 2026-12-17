@@ -4,6 +4,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsNumber,
+  IsInt,
   IsArray,
   Min,
 } from 'class-validator';
@@ -40,7 +41,7 @@ export class CreateOrderDto {
   productId?: string;
 
   @ApiProperty({ required: false, description: 'Số lượng nếu Mua Ngay' })
-  @IsNumber({}, { message: 'Số lượng phải là một số hợp lệ' })
+  @IsInt({ message: 'Số lượng phải là số nguyên hợp lệ' })
   @Min(1, { message: 'Số lượng tối thiểu là 1' })
   @IsOptional()
   quantity?: number;

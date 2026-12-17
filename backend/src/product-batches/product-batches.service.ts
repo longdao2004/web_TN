@@ -17,7 +17,11 @@ export class ProductBatchesService {
    * Tạo lô hàng mới cho sản phẩm.
    * Logic quan trọng: Chỉ chủ sở hữu gian hàng (Seller) mới được phép tạo lô hàng cho sản phẩm của mình.
    */
-  async create(userId: string, createProductBatchDto: CreateProductBatchDto) {
+  async create(
+    userId: string,
+    createProductBatchDto: CreateProductBatchDto,
+    userRole?: string,
+  ) {
     // 1. Kiểm tra sản phẩm có tồn tại và ai là chủ cửa hàng
     const product = await this.prisma.product.findUnique({
       where: { id: createProductBatchDto.productId, deletedAt: null },
@@ -28,8 +32,8 @@ export class ProductBatchesService {
       throw new NotFoundException('Sản phẩm không tồn tại');
     }
 
-    // 2. Phân quyền: Ngăn chặn chủ cửa hàng khác hoặc người ngoài tạo lô hàng
-    if (product.store.ownerId !== userId) {
+    // 2. Phân quyền: Chỉ chủ cửa hàng sở hữu hoặc ADMIN mới được tạo lô hàng
+    if (userRole !== Role.ADMIN && product.store.ownerId !== userId) {
       throw new ForbiddenException(
         'Bạn không có quyền tạo lô hàng cho sản phẩm này',
       );
@@ -57,14 +61,28 @@ export class ProductBatchesService {
       throw new BadRequestException('Giá bán của lô hàng phải lớn hơn 0!');
     }
 
-    // 4. Tạo lô hàng
+    // 4. Tạo lô hàng (lưu kèm originalPrice nếu người bán nhập giá gốc lớn hơn giá bán)
+    const salePrice = Number(createProductBatchDto.price);
+    const rawOriginalPrice =
+      createProductBatchDto.originalPrice !== undefined &&
+      createProductBatchDto.originalPrice !== null
+        ? Number(createProductBatchDto.originalPrice)
+        : null;
+    const validOriginalPrice =
+      rawOriginalPrice && rawOriginalPrice > salePrice
+        ? rawOriginalPrice
+        : null;
+
     return this.prisma.productBatch.create({
       data: {
         productId: createProductBatchDto.productId,
         harvestDate,
         expiryDate,
         quantity: Number(createProductBatchDto.quantity),
-        price: Number(createProductBatchDto.price),
+        price: salePrice,
+        ...(validOriginalPrice !== null
+          ? { originalPrice: validOriginalPrice }
+          : {}),
       },
     });
   }
@@ -88,6 +106,7 @@ export class ProductBatchesService {
     userId: string,
     batchId: string,
     updateProductBatchDto: UpdateProductBatchDto,
+    userRole?: string,
   ) {
     const batch = await this.prisma.productBatch.findUnique({
       where: { id: batchId },
@@ -98,7 +117,7 @@ export class ProductBatchesService {
       throw new NotFoundException('Lô hàng không tồn tại');
     }
 
-    if (batch.product.store.ownerId !== userId) {
+    if (userRole !== Role.ADMIN && batch.product.store.ownerId !== userId) {
       throw new ForbiddenException('Bạn không có quyền cập nhật lô hàng này');
     }
 

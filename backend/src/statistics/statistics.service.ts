@@ -255,12 +255,17 @@ export class StatisticsService {
     for (const prod of prodsWithBatches) {
       let currentProdStock = 0;
       for (const b of prod.batches) {
-        currentProdStock += b.quantity;
         const exp = new Date(b.expiryDate);
         const diffMs = exp.getTime() - today.getTime();
         const daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+        const isExpiredBatch = exp.getTime() < today.getTime();
 
-        if (b.quantity > 0 && exp.getTime() < today.getTime()) {
+        // Chỉ cộng tồn kho của các lô còn hạn sử dụng vào tồn kho khả dụng
+        if (!isExpiredBatch) {
+          currentProdStock += b.quantity;
+        }
+
+        if (b.quantity > 0 && isExpiredBatch) {
           expired.push({
             batchId: b.id,
             productName: prod.name,
@@ -278,7 +283,10 @@ export class StatisticsService {
             expiryDate: b.expiryDate,
             daysLeft: daysLeft,
           });
-        } else if (b.quantity > 0 && exp.getTime() >= today.getTime() && b.quantity <= 10) {
+        }
+
+        // Kiểm tra tồn kho thấp độc lập để không bỏ sót các lô vừa cận hạn vừa sắp hết hàng
+        if (b.quantity > 0 && !isExpiredBatch && b.quantity <= 10) {
           lowStock.push({
             batchId: b.id,
             productName: prod.name,

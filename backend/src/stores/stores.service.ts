@@ -130,15 +130,15 @@ export class StoresService {
       throw new BadRequestException('Gian hàng của bạn hiện đang bị tạm khóa, không thể cập nhật thông tin');
     }
 
-    let logoUrl = rawStore.logoUrl;
+    let uploadedLogoUrl: string | undefined = undefined;
     if (files?.logo?.[0]) {
       const uploadResult = await this.cloudinary.uploadImage(files.logo[0]);
-      logoUrl = uploadResult.url;
+      uploadedLogoUrl = uploadResult.secure_url || uploadResult.url;
     }
-    let coverUrl = (rawStore as any).coverUrl;
+    let uploadedCoverUrl: string | undefined = undefined;
     if (files?.cover?.[0]) {
       const uploadResult = await this.cloudinary.uploadImage(files.cover[0]);
-      coverUrl = uploadResult.url;
+      uploadedCoverUrl = uploadResult.secure_url || uploadResult.url;
     }
 
     // Tách mã khu vực GHN ra khỏi DTO trước khi lưu vào bảng Store
@@ -180,8 +180,8 @@ export class StoresService {
       data: {
         ...restDto,
         ...(nextAddress !== undefined ? { address: nextAddress } : {}),
-        logoUrl,
-        coverUrl,
+        ...(uploadedLogoUrl ? { logoUrl: uploadedLogoUrl } : {}),
+        ...(uploadedCoverUrl ? { coverUrl: uploadedCoverUrl } : {}),
       } as any,
     });
 
@@ -271,9 +271,15 @@ export class StoresService {
       });
     });
 
-    // Ưu tiên hiển thị các Cửa hàng uy tín lên đầu danh sách ở phía Người mua
+    // Ưu tiên hiển thị các Cửa hàng uy tín lên đầu; hỗ trợ sắp xếp theo rating khi có yêu cầu
     if (!filters?.all) {
-      mapped.sort((a: any, b: any) => Number(b.isTrusted) - Number(a.isTrusted));
+      mapped.sort((a: any, b: any) => {
+        if (filters?.sort === 'rating') {
+          const ratingDiff = Number(b.rating || 0) - Number(a.rating || 0);
+          if (ratingDiff !== 0) return ratingDiff;
+        }
+        return Number(b.isTrusted) - Number(a.isTrusted);
+      });
     }
     return mapped;
   }

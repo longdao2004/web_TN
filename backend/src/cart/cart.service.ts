@@ -108,7 +108,17 @@ export class CartService {
       };
     }
 
-        const formattedItems = cart.items.map((item) => {
+    // Lọc bỏ sản phẩm đã xóa mềm, bị gỡ duyệt hoặc thuộc gian hàng bị khóa khỏi giỏ hiển thị
+    const visibleCartItems = cart.items.filter(
+      (item) =>
+        item.product &&
+        item.product.deletedAt === null &&
+        item.product.isActive &&
+        item.product.store &&
+        item.product.store.deletedAt === null,
+    );
+
+    const formattedItems = visibleCartItems.map((item) => {
       const latestBatch = item.product.batches[0];
       const currentPrice = latestBatch ? latestBatch.price : 0;
       // Kiểm tra sản phẩm đã hết hạn sử dụng hay chưa
@@ -144,8 +154,10 @@ export class CartService {
       };
     });
 
+    // Chỉ cộng tổng tiền tạm tính cho các sản phẩm còn hạn và còn tồn kho
     const totalAmount = formattedItems.reduce(
-      (sum, item) => sum + item.subTotal,
+      (sum, item) =>
+        !item.isExpired && item.availableStock > 0 ? sum + item.subTotal : sum,
       0,
     );
 

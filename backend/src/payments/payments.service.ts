@@ -51,12 +51,22 @@ export class PaymentsService {
       include: { payment: true },
     });
 
-    if (orders.length === 0) throw new NotFoundException('Đơn hàng không tồn tại');
+    if (orders.length === 0 || orders.length !== targetOrderIds.length) {
+      throw new NotFoundException('Một hoặc nhiều đơn hàng không tồn tại');
+    }
 
-    // Kiểm tra quyền sở hữu và trạng thái thanh toán của từng đơn
+    // Kiểm tra quyền sở hữu, trạng thái đơn và trạng thái thanh toán của từng đơn
     for (const ord of orders) {
       if (ord.userId !== userId) {
         throw new BadRequestException('Không có quyền thanh toán đơn hàng này');
+      }
+      if (
+        ord.status === OrderStatus.CANCELLED ||
+        ord.status === OrderStatus.COMPLETED
+      ) {
+        throw new BadRequestException(
+          `Đơn hàng ${this.formatOrderCode(ord.id, ord.createdAt)} đã hủy hoặc đã hoàn thành, không thể thanh toán`,
+        );
       }
       if (ord.payment && ord.payment.isSuccess) {
         throw new BadRequestException(
@@ -216,22 +226,59 @@ export class PaymentsService {
       const orderIds = payments.map((p) => p.orderId);
       const firstOrderId = orderIds[0];
 
+      // Đối chiếu số tiền VNPay phản hồi với tổng số tiền đơn hàng trong DB (tránh giả mạo số tiền)
+      const returnedAmount = Number(vnp_Params['vnp_Amount']);
+      const expectedAmount = payments.reduce(
+        (sum, p) => sum + Number(p.amount || 0),
+        0,
+      );
+      if (
+        !Number.isNaN(returnedAmount) &&
+        returnedAmount > 0 &&
+        Math.abs(returnedAmount / 100 - expectedAmount) > 1
+      ) {
+        return {
+          code: '04',
+          message: 'Số tiền thanh toán không khớp với giá trị đơn hàng',
+          orderId: firstOrderId,
+          orderIds,
+        };
+      }
+
       if (responseCode === '00') {
-        //  Thanh toán thành công -> Cập nhật CSDL cho TẤT CẢ các đơn hàng con
+        // Idempotency: Nếu khách F5 lại trang kết quả sau khi đã xác nhận thành công -> trả 00 luôn, không ghi đè trạng thái đơn
+        const alreadyCompleted = payments.every((p) => p.isSuccess);
+        if (alreadyCompleted) {
+          return {
+            code: '00',
+            message: 'Thanh toán thành công',
+            orderId: firstOrderId,
+            orderIds,
+          };
+        }
+
+        // Thanh toán thành công -> Cập nhật nguyên tử trong transaction, giữ nguyên txnRef để hỗ trợ F5 tra cứu lại
         await this.prisma.$transaction(async (tx) => {
           for (const p of payments) {
-            await tx.payment.update({
+            const freshPayment = await tx.payment.findUnique({
               where: { id: p.id },
-              data: {
-                isSuccess: true,
-                transactionId: vnp_Params['vnp_TransactionNo'] || p.transactionId,
-                paymentDate: new Date(),
-              },
             });
+            if (freshPayment && !freshPayment.isSuccess) {
+              await tx.payment.update({
+                where: { id: p.id },
+                data: {
+                  isSuccess: true,
+                  // Giữ nguyên mã txnRef trong transactionId để F5 vnpay-return không bị mất bản ghi (lỗi 99)
+                  transactionId: freshPayment.transactionId || txnRef,
+                  paymentDate: new Date(),
+                },
+              });
+            }
 
-            await tx.order.update({
-              where: { id: p.orderId },
-              data: { status: OrderStatus.PACKING }, // Chuyển trạng thái sang Đang đóng gói
+            // Chỉ chuyển đơn từ PENDING -> PACKING (không kéo ngược đơn đã SHIPPING / COMPLETED / CANCELLED)
+            await tx.order.updateMany({
+              where: { id: p.orderId, status: OrderStatus.PENDING },
+              data: { status: OrderStatus.PACKING },
             });
           }
         });
@@ -243,18 +290,22 @@ export class PaymentsService {
           orderIds,
         };
       } else {
-        //  Thanh toán thất bại hoặc khách đã bấm Hủy trên cổng VNPay:
-        // Tự động hoàn lại tồn kho và chuyển trạng thái TẤT CẢ đơn hàng con sang CANCELLED
+        // Thanh toán thất bại hoặc khách bấm Hủy trên cổng VNPay:
+        // Dùng updateMany theo điều kiện status = PENDING trong transaction để chống hoàn kho 2 lần khi F5 hoặc gọi đồng thời
         await this.prisma.$transaction(async (tx) => {
           for (const p of payments) {
-            const ord = p.order;
-            if (ord && ord.status === OrderStatus.PENDING) {
-              await tx.order.update({
-                where: { id: ord.id },
-                data: { status: OrderStatus.CANCELLED },
+            const cancelled = await tx.order.updateMany({
+              where: { id: p.orderId, status: OrderStatus.PENDING },
+              data: { status: OrderStatus.CANCELLED },
+            });
+
+            // Chỉ hoàn tồn kho khi chính transaction này chuyển thành công từ PENDING -> CANCELLED
+            if (cancelled.count > 0) {
+              const items = await tx.orderItem.findMany({
+                where: { orderId: p.orderId },
               });
 
-              for (const item of ord.items) {
+              for (const item of items) {
                 if (item.productBatchId) {
                   await tx.productBatch.update({
                     where: { id: item.productBatchId },

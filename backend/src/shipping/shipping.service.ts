@@ -514,7 +514,9 @@ export class ShippingService {
     ).slice(0, 200);
 
     const payload: Record<string, any> = {
-      payment_type_id: params.codAmount > 0 ? 2 : 1,
+      // Tổng tiền cod_amount của đơn COD đã bao gồm cả phí vận chuyển (shippingFee), còn đơn VNPay đã thanh toán trước.
+      // Do đó luôn đặt payment_type_id = 1 (Người gửi/Sàn thanh toán cước GHN) để shipper KHÔNG thu trùng 2 lần phí ship của khách.
+      payment_type_id: 1,
       note: 'Nông sản tươi sạch AgriMarket - Giao hàng cẩn thận',
       required_note: 'CHOXEMHANGKHONGTHU',
       client_order_code: params.clientOrderCode

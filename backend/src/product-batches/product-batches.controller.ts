@@ -35,6 +35,7 @@ export class ProductBatchesController {
     return this.productBatchesService.create(
       req.user.userId,
       createProductBatchDto,
+      req.user.role,
     );
   }
 
@@ -59,6 +60,7 @@ export class ProductBatchesController {
       req.user.userId,
       id,
       updateProductBatchDto,
+      req.user.role,
     );
   }
 

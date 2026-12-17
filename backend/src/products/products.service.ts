@@ -64,9 +64,30 @@ export class ProductsService {
       ...productData
     } = createProductDto;
 
-    // Chuẩn hóa giá: Giá bán thực tế và giá gốc
+    // Kiểm tra hợp lệ giá bán, số lượng nhập, ngày thu hoạch & hạn sử dụng của lô đầu tiên
     const finalPrice = Number(price);
+    const finalQuantity = Number(quantity);
     const finalOriginalPrice = originalPrice ? Number(originalPrice) : null;
+    if (!Number.isFinite(finalPrice) || finalPrice <= 0) {
+      throw new BadRequestException('Giá bán sản phẩm phải lớn hơn 0đ!');
+    }
+    if (!Number.isInteger(finalQuantity) || finalQuantity < 0) {
+      throw new BadRequestException('Số lượng tồn kho phải là số nguyên không âm!');
+    }
+    const parsedHarvest = new Date(harvestDate);
+    const parsedExpiry = new Date(expiryDate);
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
+    if (parsedHarvest.getTime() > endOfToday.getTime()) {
+      throw new BadRequestException(
+        'Ngày thu hoạch không được lớn hơn ngày hiện tại!',
+      );
+    }
+    if (parsedExpiry.getTime() <= parsedHarvest.getTime()) {
+      throw new BadRequestException(
+        'Hạn sử dụng phải lớn hơn ngày thu hoạch!',
+      );
+    }
 
     // KIỂM DUYỆT SẢN PHẨM: Sản phẩm do Người bán đăng mới mặc định isActive = false (Chờ Admin phê duyệt)
     const isApprovedByDefault = userRole === Role.ADMIN;
@@ -192,7 +213,19 @@ export class ProductsService {
         orderBy: orderByClause,
       })
       .then((products) => {
-        const mapped = products.map((p) => {
+        const now = Date.now();
+        // Bảo vệ phía Backend: với Người mua (!includeUnapproved), tự động ẩn sản phẩm chưa có lô hoặc lô mới nhất đã hết hạn
+        const visibleProducts = filters?.includeUnapproved
+          ? products
+          : products.filter((p) => {
+              const latestBatch = p.batches?.[0];
+              return Boolean(
+                latestBatch &&
+                  new Date(latestBatch.expiryDate).getTime() > now,
+              );
+            });
+
+        const mapped = visibleProducts.map((p) => {
           const parsedCerts = (p.certificates || []).map((c) =>
             parseCertificate(c),
           );
@@ -398,16 +431,49 @@ export class ProductsService {
     }
 
     const batchUpdateData: any = {};
-    if (price !== undefined) batchUpdateData.price = Number(price);
+    if (price !== undefined) {
+      const parsedPrice = Number(price);
+      if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+        throw new BadRequestException('Giá bán sản phẩm phải lớn hơn 0đ!');
+      }
+      batchUpdateData.price = parsedPrice;
+    }
     if (originalPrice !== undefined)
       batchUpdateData.originalPrice =
         originalPrice && Number(originalPrice) > 0
           ? Number(originalPrice)
           : null;
     const finalQuantity = quantity !== undefined ? quantity : stock;
-    if (finalQuantity !== undefined) batchUpdateData.quantity = Number(finalQuantity);
-    if (harvestDate) batchUpdateData.harvestDate = new Date(harvestDate);
-    if (expiryDate) batchUpdateData.expiryDate = new Date(expiryDate);
+    if (finalQuantity !== undefined) {
+      const parsedQty = Number(finalQuantity);
+      if (!Number.isInteger(parsedQty) || parsedQty < 0) {
+        throw new BadRequestException('Số lượng tồn kho phải là số nguyên không âm!');
+      }
+      batchUpdateData.quantity = parsedQty;
+    }
+    if (harvestDate) {
+      const parsedHarvest = new Date(harvestDate);
+      const endOfToday = new Date();
+      endOfToday.setHours(23, 59, 59, 999);
+      if (parsedHarvest.getTime() > endOfToday.getTime()) {
+        throw new BadRequestException(
+          'Ngày thu hoạch không được lớn hơn ngày hiện tại!',
+        );
+      }
+      batchUpdateData.harvestDate = parsedHarvest;
+    }
+    if (expiryDate) {
+      const parsedExpiry = new Date(expiryDate);
+      if (
+        batchUpdateData.harvestDate &&
+        parsedExpiry.getTime() <= batchUpdateData.harvestDate.getTime()
+      ) {
+        throw new BadRequestException(
+          'Hạn sử dụng phải lớn hơn ngày thu hoạch!',
+        );
+      }
+      batchUpdateData.expiryDate = parsedExpiry;
+    }
     if (specification !== undefined)
       batchUpdateData.specification = specification;
     if (storageCondition !== undefined)

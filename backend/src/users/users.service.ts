@@ -100,7 +100,7 @@ export class UsersService {
     let avatarUrl = user.avatarUrl;
     if (file) {
       const uploadResult = await this.cloudinary.uploadImage(file);
-      avatarUrl = uploadResult.url;
+      avatarUrl = uploadResult.secure_url || uploadResult.url;
     }
 
     // Bóc tách tường minh các trường được phép sửa, tuyệt đối không lấy 'role'
@@ -113,6 +113,21 @@ export class UsersService {
       wardCode,
       streetDetail,
     } = updateUserDto;
+
+    // Chuẩn hóa số điện thoại: không ghi chuỗi rỗng "" vào cột unique phone, kiểm tra trùng trước khi lưu
+    const normalizedPhone = phone !== undefined ? phone.trim() : undefined;
+    const phoneToSave = normalizedPhone ? normalizedPhone : undefined;
+    if (phoneToSave && phoneToSave !== user.phone) {
+      const existingPhoneUser = await this.prisma.user.findUnique({
+        where: { phone: phoneToSave },
+        select: { id: true },
+      });
+      if (existingPhoneUser && existingPhoneUser.id !== userId) {
+        throw new BadRequestException(
+          'Số điện thoại này đã được sử dụng bởi tài khoản khác!',
+        );
+      }
+    }
 
     let nextStoredAddress: string | undefined = undefined;
     const existingParsed = this.parseStoredUserAddress(user.address);
@@ -143,8 +158,8 @@ export class UsersService {
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
-        ...(fullName !== undefined ? { fullName } : {}),
-        ...(phone !== undefined ? { phone } : {}),
+        ...(fullName !== undefined ? { fullName: fullName.trim() } : {}),
+        ...(phoneToSave !== undefined ? { phone: phoneToSave } : {}),
         ...(nextStoredAddress !== undefined ? { address: nextStoredAddress } : {}),
         ...(avatarUrl ? { avatarUrl } : {}),
       },
@@ -197,14 +212,16 @@ export class UsersService {
       throw new NotFoundException('Không tìm thấy người dùng');
     }
 
-    // 3. Nếu muốn nâng lên SELLER: Bắt buộc người đó phải có hồ sơ gian hàng trong hệ thống
+    // 3. Nếu muốn nâng lên SELLER: Bắt buộc người đó phải có hồ sơ gian hàng đang tồn tại (chưa bị khóa/xóa mềm)
     let approvedStoreName: string | null = null;
     if (updateRoleDto.role === Role.SELLER) {
       const store = await this.prisma.store.findUnique({
         where: { ownerId: id },
       });
-      if (!store) {
-        throw new BadRequestException('Người dùng này chưa nộp hồ sơ gian hàng, không thể cấp quyền Người bán!');
+      if (!store || store.deletedAt !== null) {
+        throw new BadRequestException(
+          'Người dùng này chưa có hồ sơ gian hàng hợp lệ hoặc gian hàng đã bị khóa, không thể cấp quyền Người bán!',
+        );
       }
       approvedStoreName = store.name;
     }

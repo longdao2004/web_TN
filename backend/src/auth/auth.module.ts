@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtModule } from '@nestjs/jwt';
@@ -10,11 +11,16 @@ import { GoogleStrategy } from './google.strategy';
 @Module({
   imports: [
     PassportModule,
-    // Đăng ký JwtModule để cấp phát Token
-    JwtModule.register({
-      // Secret key dùng để ký xác nhận Token (sẽ lấy từ file .env)
-      secret: process.env.JWT_SECRET || 'khoa_luan_nong_san_secret_key',
-      signOptions: { expiresIn: '1d' }, // Token hết hạn sau 1 ngày
+    // Dùng registerAsync để luôn đọc đúng JWT_SECRET sau khi ConfigModule nạp file .env
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        secret:
+          configService.get<string>('JWT_SECRET') ||
+          'khoa_luan_nong_san_secret_key',
+        signOptions: { expiresIn: '1d' }, // Token hết hạn sau 1 ngày
+      }),
     }),
   ],
   controllers: [AuthController],
