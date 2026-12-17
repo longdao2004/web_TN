@@ -7,6 +7,7 @@ import {
   Calendar,
   Star,
   Package,
+  ExternalLink,
 } from "lucide-react";
 import { StoreActionButtons } from "./StoreActionButtons";
 import { TrustedStoreBadge } from "@/components/ui/TrustedStoreBadge";
@@ -19,6 +20,12 @@ interface StoreHeroProps {
 }
 
 export const StoreHero = ({ store }: StoreHeroProps) => {
+  const hasAddress = Boolean(store.address && store.address !== "Chưa cập nhật");
+  // Banner chỉ hiển thị tên Tỉnh/TP gọn gàng; địa chỉ chi tiết hiển thị đầy đủ ở thanh thông tin bên dưới
+  const shortProvince = hasAddress
+    ? store.address.split(",").pop()?.trim() || store.address
+    : "Đang cập nhật";
+
   return (
     <div className="bg-white rounded-3xl overflow-hidden shadow-sm border border-gray-100 animate-in fade-in duration-700">
       {/* Banner */}
@@ -57,7 +64,7 @@ export const StoreHero = ({ store }: StoreHeroProps) => {
             </div>
             <div className="flex flex-wrap items-center gap-3 sm:gap-5 text-sm sm:text-base font-medium opacity-90">
               <span className="flex items-center gap-1.5">
-                <MapPin className="w-4 h-4" /> {store.address ? store.address.split(",").pop() : 'Đang cập nhật'}
+                <MapPin className="w-4 h-4" /> {shortProvince}
               </span>
               <span className="hidden sm:flex items-center gap-1.5">
                 {store.reviewsCount > 0 ? (
@@ -121,6 +128,24 @@ export const StoreHero = ({ store }: StoreHeroProps) => {
           <div className="flex items-center gap-2">
             <Calendar className="w-4 h-4 text-gray-400" /> Tham gia:{" "}
             {store.joinDate}
+          </div>
+          {/* Hiển thị đầy đủ địa chỉ nhà vườn / kho gửi hàng mà người bán đã cài đặt */}
+          <div className="sm:col-span-2 flex items-start gap-2 pt-1 border-t border-gray-100">
+            <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>{store.address || "Đang cập nhật địa chỉ"}</span>
+              {hasAddress && (
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.address)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 hover:underline"
+                >
+                  Xem bản đồ
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
           </div>
         </div>
 

@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { Store as StoreIcon, Star, Package, MessageCircle } from "lucide-react";
+import { Store as StoreIcon, Star, Package, MessageCircle, MapPin } from "lucide-react";
 import { Store } from "@/types/product-detail";
 import { Button, Avatar } from "@/components/ui";
 import { TrustedStoreBadge } from "@/components/ui/TrustedStoreBadge";
@@ -20,8 +20,12 @@ export const StoreInformation = ({ store }: StoreInformationProps) => {
             <h3 className="font-bold text-gray-900">{store.name}</h3>
             {store.isTrusted && <TrustedStoreBadge />}
           </div>
-          <div className="text-xs text-gray-500 mt-1 line-clamp-1">
-            {store.address}
+          <div
+            className="flex items-start gap-1 text-xs text-gray-500 mt-1 line-clamp-2"
+            title={store.address || undefined}
+          >
+            <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+            <span>{store.address || "Đang cập nhật địa chỉ"}</span>
           </div>
         </div>
       </div>

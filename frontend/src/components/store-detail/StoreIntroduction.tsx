@@ -13,8 +13,8 @@ export const StoreIntroduction = ({ introduction }: StoreIntroductionProps) => {
         Giới thiệu cửa hàng
       </h2>
       
-      <div 
-        className="prose prose-sm sm:prose-base prose-emerald max-w-none text-gray-600 leading-relaxed
+      <div
+        className="prose prose-sm sm:prose-base prose-emerald max-w-none text-gray-600 leading-relaxed whitespace-pre-line
         prose-headings:font-bold prose-headings:text-gray-900 prose-headings:mb-3 prose-headings:mt-6
         prose-p:mb-4
         prose-ul:list-disc prose-ul:pl-5 prose-li:mb-2 prose-li:marker:text-emerald-500"

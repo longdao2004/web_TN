@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { Store } from "@/types/store";
-import { Star, Package, ShieldCheck } from "lucide-react";
+import { Star, Package, ShieldCheck, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui";
 import { TrustedStoreBadge } from "@/components/ui/TrustedStoreBadge";
 import Image from "next/image";
@@ -52,8 +52,12 @@ export const StoreCard = ({ store }: StoreCardProps) => {
             <h3 className="font-bold text-gray-900 text-lg line-clamp-1 group-hover:text-emerald-600 transition-colors">
               {store.name}
             </h3>
-            <p className="text-xs text-gray-500 line-clamp-1 mt-1">
-              {store.address}
+            <p
+              className="flex items-start gap-1 text-xs text-gray-500 line-clamp-2 mt-1"
+              title={store.address || undefined}
+            >
+              <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+              <span>{store.address}</span>
             </p>
           </div>
 

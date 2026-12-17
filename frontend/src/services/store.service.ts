@@ -59,7 +59,7 @@ export const storeService = {
       slug: item.id,
       name: item.name,
       logo: item.logoUrl || '/images/products/cachuabi.avif',
-      banner: item.coverUrl || '/images/products/carot.avif',
+      banner: item.coverUrl || '/images/banners/chorau.avif',
       address: item.address || 'Chưa cập nhật',
       phone: item.phone,
       email: item.email,

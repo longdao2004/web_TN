@@ -23,7 +23,7 @@ export const ProductCardExtended = ({
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const addItem = useCartStore((state) => state.addItem);
-  const { user } = useAuthStore();
+  const { isAuthenticated, user } = useAuthStore();
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat("vi-VN", {
@@ -36,8 +36,15 @@ export const ProductCardExtended = ({
     e.preventDefault();
     if (isLoading) return;
 
+    // Kiểm tra đăng nhập trước khi gọi API giỏ hàng để tránh lỗi 401
+    if (!isAuthenticated || !user) {
+      toast.error("Vui lòng đăng nhập để mua hàng!");
+      router.push("/dang-nhap");
+      return;
+    }
+
     // Chặn Quản trị viên thêm vào giỏ
-    if (user?.role === "ADMIN") {
+    if (user.role === "ADMIN") {
       toast.warning("Tài khoản Quản trị viên chỉ có chức năng quản trị, không thể thêm sản phẩm vào giỏ!");
       return;
     }
@@ -70,8 +77,8 @@ export const ProductCardExtended = ({
         action: { label: "Xem giỏ", onClick: () => router.push("/gio-hang") },
       });
     } catch (err: any) {
-      if (err.message === "UNAUTHORIZED") {
-        toast.error("Vui lòng đăng nhập để mua hàng");
+      if (err?.message === "UNAUTHORIZED") {
+        toast.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!");
         router.push("/dang-nhap");
       } else {
         toast.error(err?.message || "Không thể thêm vào giỏ hàng");

@@ -26,6 +26,12 @@ const getInitialBuyNowItem = () => {
   }
 };
 
+// Bỏ qua log console đối với lỗi xác thực 401 vì UI sẽ tự thông báo và chuyển hướng sang trang đăng nhập
+const logUnexpectedCartError = (error: unknown) => {
+  if (error instanceof Error && error.message === 'UNAUTHORIZED') return;
+  console.error(error);
+};
+
 export const useCartStore = create<CartState>((set) => ({
   items: [],
   totalItems: 0,
@@ -60,7 +66,7 @@ export const useCartStore = create<CartState>((set) => ({
       });
       return true;
     } catch (e) {
-      console.error(e);
+      // Ném lỗi về cho component gọi để hiển thị toast phù hợp, tránh bật Next.js Console Error overlay
       throw e;
     }
   },
@@ -77,7 +83,7 @@ export const useCartStore = create<CartState>((set) => ({
         ),
       });
     } catch (e) {
-      console.error(e);
+      logUnexpectedCartError(e);
     }
   },
 
@@ -93,7 +99,7 @@ export const useCartStore = create<CartState>((set) => ({
         ),
       });
     } catch (e) {
-      console.error(e);
+      logUnexpectedCartError(e);
     }
   },
 
