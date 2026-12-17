@@ -41,6 +41,11 @@ export default function SellerBatchesPage() {
     try {
       setIsLoading(true);
       const store = await storeService.getMyStore();
+      if (!store?.id) {
+        setProducts([]);
+        setBatches([]);
+        return;
+      }
       const prods = await productService.getProducts({
         storeId: store.id,
         includeUnapproved: true,
@@ -50,11 +55,12 @@ export default function SellerBatchesPage() {
       prods.forEach((p: any) => {
         if (p.batches && p.batches.length > 0) {
           p.batches.forEach((b: any) => {
-            // Lưu kèm tên sản phẩm và đơn vị tính để phục vụ hiển thị và xuất Excel
+            // Lưu kèm tên sản phẩm, đơn vị tính và trạng thái kiểm duyệt sản phẩm cha
             allBatches.push({
               ...b,
               productName: p.name,
               unit: p.unit || "kg",
+              productModerationStatus: p.moderationStatus,
             });
           });
         }
@@ -92,6 +98,46 @@ export default function SellerBatchesPage() {
     setEditFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  // Định dạng ngày theo giờ địa phương (YYYY-MM-DD) để mở form sửa KHÔNG bị lùi 1 ngày do múi giờ UTC
+  const formatDateForInput = (dateValue?: string | null) => {
+    if (!dateValue) return "";
+    const d = new Date(dateValue);
+    if (Number.isNaN(d.getTime())) return "";
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  };
+
+  // Kiểm tra hợp lệ ngày thu hoạch, hạn sử dụng, tồn kho và giá bán trước khi gửi API
+  const validateBatchInput = (
+    harvestDate: string,
+    expiryDate: string,
+    quantity: string,
+    price: string,
+    isCreate: boolean,
+  ): string | null => {
+    const qtyNum = Number(quantity);
+    const priceNum = Number(price);
+    if (!Number.isInteger(qtyNum) || (isCreate ? qtyNum <= 0 : qtyNum < 0)) {
+      return isCreate
+        ? "Số lượng nhập kho phải là số nguyên lớn hơn 0!"
+        : "Tồn kho phải là số nguyên không âm!";
+    }
+    if (!Number.isFinite(priceNum) || priceNum <= 0) {
+      return "Giá bán phải lớn hơn 0đ!";
+    }
+
+    const todayStr = formatDateForInput(new Date().toISOString());
+    if (harvestDate > todayStr) {
+      return "Ngày thu hoạch không được lớn hơn ngày hiện tại!";
+    }
+    if (expiryDate <= harvestDate) {
+      return "Hạn sử dụng phải sau ngày thu hoạch!";
+    }
+    return null;
+  };
+
   // 2. Thêm Lô hàng mới
   const handleSubmit = async () => {
     if (
@@ -102,6 +148,17 @@ export default function SellerBatchesPage() {
       !formData.price
     ) {
       return toast.error("Vui lòng điền đủ các thông tin!");
+    }
+
+    const validationError = validateBatchInput(
+      formData.harvestDate,
+      formData.expiryDate,
+      formData.quantity,
+      formData.price,
+      true,
+    );
+    if (validationError) {
+      return toast.error(validationError);
     }
 
     try {
@@ -130,7 +187,7 @@ export default function SellerBatchesPage() {
     }
   };
 
-  // 3. Mở Modal Sửa
+  // 3. Mở Modal Sửa (dùng ngày địa phương để không bị lùi 1 ngày ở múi giờ Việt Nam)
   const handleOpenEditModal = (batch: any) => {
     setEditingBatch(batch);
     const baseOriginalPrice = batch.originalPrice
@@ -138,12 +195,8 @@ export default function SellerBatchesPage() {
       : batch.price?.toString() || "";
       
     setEditFormData({
-      harvestDate: batch.harvestDate
-        ? new Date(batch.harvestDate).toISOString().split("T")[0]
-        : "",
-      expiryDate: batch.expiryDate
-        ? new Date(batch.expiryDate).toISOString().split("T")[0]
-        : "",
+      harvestDate: formatDateForInput(batch.harvestDate),
+      expiryDate: formatDateForInput(batch.expiryDate),
       quantity: batch.quantity?.toString() || "",
       price: batch.price?.toString() || "",
       originalPrice: baseOriginalPrice,
@@ -161,6 +214,17 @@ export default function SellerBatchesPage() {
       !editFormData.price
     ) {
       return toast.error("Vui lòng điền đủ các thông tin!");
+    }
+
+    const validationError = validateBatchInput(
+      editFormData.harvestDate,
+      editFormData.expiryDate,
+      editFormData.quantity,
+      editFormData.price,
+      false,
+    );
+    if (validationError) {
+      return toast.error(validationError);
     }
 
     try {
@@ -215,8 +279,12 @@ export default function SellerBatchesPage() {
     }
   };
 
-  // 6. Tính trạng thái lô hàng theo ngày dương lịch (đồng bộ với phía Người mua)
-  const getStatusStyle = (stock: number, expiry: string) => {
+  // 6. Tính trạng thái lô hàng theo kiểm duyệt sản phẩm cha, tồn kho và hạn sử dụng (đồng bộ với Quản lý Sản phẩm)
+  const getStatusStyle = (
+    stock: number,
+    expiry: string,
+    productModerationStatus?: string,
+  ) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const expDate = new Date(expiry);
@@ -225,13 +293,38 @@ export default function SellerBatchesPage() {
       (expDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
     );
 
+    if (productModerationStatus === "PENDING") {
+      return {
+        text: "Chờ duyệt SP",
+        color: "bg-amber-100 text-amber-700",
+        expiryHint:
+          daysLeft < 0
+            ? "Lô đã hết hạn"
+            : daysLeft <= 7
+              ? "Lô sắp hết hạn"
+              : null,
+      };
+    }
+    if (productModerationStatus === "REJECTED") {
+      return {
+        text: "SP bị từ chối",
+        color: "bg-rose-100 text-rose-700",
+        expiryHint:
+          daysLeft < 0
+            ? "Lô đã hết hạn"
+            : daysLeft <= 7
+              ? "Lô sắp hết hạn"
+              : null,
+      };
+    }
+
     if (stock <= 0)
-      return { text: "Hết hàng", color: "bg-gray-100 text-gray-700" };
+      return { text: "Hết hàng", color: "bg-gray-100 text-gray-700", expiryHint: null };
     if (daysLeft < 0)
-      return { text: "Hết hạn", color: "bg-red-100 text-red-700" };
+      return { text: "Hết hạn", color: "bg-red-100 text-red-700", expiryHint: null };
     if (daysLeft <= 7)
-      return { text: "Sắp hết hạn", color: "bg-amber-100 text-amber-700" };
-    return { text: "Đang bán", color: "bg-emerald-100 text-emerald-700" };
+      return { text: "Sắp hết hạn", color: "bg-amber-100 text-amber-700", expiryHint: null };
+    return { text: "Đang bán", color: "bg-emerald-100 text-emerald-700", expiryHint: null };
   };
 
   if (isLoading)
@@ -290,6 +383,7 @@ export default function SellerBatchesPage() {
                   const status = getStatusStyle(
                     batch.quantity,
                     batch.expiryDate,
+                    batch.productModerationStatus,
                   );
                   return (
                     <tr
@@ -333,6 +427,11 @@ export default function SellerBatchesPage() {
                         >
                           {status.text}
                         </span>
+                        {status.expiryHint && (
+                          <div className="text-[11px] text-red-600 mt-1">
+                            {status.expiryHint}
+                          </div>
+                        )}
                       </td>
                       <td className="p-4 text-center">
                         <div className="flex items-center justify-center gap-2">

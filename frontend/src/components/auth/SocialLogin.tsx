@@ -8,8 +8,9 @@ export const SocialLogin = () => {
   const router = useRouter();
 
   const handleGoogleLogin = () => {
-    // Chuyển hướng người dùng sang API của Backend để bắt đầu quy trình OAuth2
-    window.location.href = 'http://localhost:3000/auth/google';
+    // Dùng biến môi trường NEXT_PUBLIC_API_URL để tránh hardcode localhost khi deploy
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+    window.location.href = `${apiUrl}/auth/google`;
   };
 
   return (

@@ -15,7 +15,7 @@ export const CategoriesSection = () => {
   }, []);
 
   const getCategoryImage = (name: string) => {
-    if (!name) return "/images/products/raumuong.jpg";
+    if (!name) return "/images/categories/carot.avif";
     const lowerName = name.toLowerCase();
     if (lowerName.includes("sữa")) return "/images/products/sua.jpg";
     if (lowerName.includes("sấy")) return "/images/products/hoaquasay.jpg";
@@ -33,7 +33,7 @@ export const CategoriesSection = () => {
     if (lowerName.includes("gia vị")) return "/images/categories/giavi.avif";
 
     // Ảnh mặc định nếu không khớp từ khóa
-    return "/images/products/raumuong.jpg";
+    return "/images/categories/carot.avif";
   };
 
   // Trượt ngang khi có nhiều hơn 16 danh mục (kiểu 2 hàng kéo ngang giống Shopee)

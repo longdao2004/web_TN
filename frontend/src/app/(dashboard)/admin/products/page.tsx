@@ -243,7 +243,7 @@ export default function AdminProductsModerationPage() {
             <Package className="w-4 h-4" />
             Sản phẩm
             {totalPendingProducts > 0 && (
-              <span className="px-1.5 py-0.5 text-[11px] rounded-full bg-amber-400 text-gray-900 font-bold">
+              <span className="inline-flex items-center justify-center min-w-5 h-5 px-1 text-[11px] leading-none rounded-full bg-amber-400 text-gray-900 font-bold">
                 {totalPendingProducts}
               </span>
             )}
@@ -264,7 +264,7 @@ export default function AdminProductsModerationPage() {
             <Award className="w-4 h-4" />
             Chứng nhận
             {totalPendingCerts > 0 && (
-              <span className="px-1.5 py-0.5 text-[11px] rounded-full bg-amber-400 text-gray-900 font-bold">
+              <span className="inline-flex items-center justify-center min-w-5 h-5 px-1 text-[11px] leading-none rounded-full bg-amber-400 text-gray-900 font-bold">
                 {totalPendingCerts}
               </span>
             )}

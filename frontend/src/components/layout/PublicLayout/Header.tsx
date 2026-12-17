@@ -215,9 +215,9 @@ export const Header = () => {
         </div>
       </PageContainer>
 
-      {/* Menu thả xuống di động */}
+      {/* Menu thả xuống di động (khớp đúng chiều cao h-20 của Header) */}
       {isMobileMenuOpen && (
-        <div className="lg:hidden absolute top-16 left-0 w-full bg-white border-b border-[var(--color-border)] shadow-lg animate-in slide-in-from-top-2">
+        <div className="lg:hidden absolute top-20 left-0 w-full bg-white border-b border-[var(--color-border)] shadow-lg animate-in slide-in-from-top-2">
           <nav className="flex flex-col p-4 space-y-4 text-sm font-medium text-[var(--color-text-secondary)]">
             <Link
               href="/san-pham"
@@ -267,20 +267,32 @@ export const Header = () => {
             <div className="pt-4 border-t border-[var(--color-border)] flex flex-col space-y-4">
               {!isMounted ? null : isAuthenticated ? (
                 <>
-                  <Link
-                    href="/tai-khoan"
-                    className="hover:text-[var(--color-primary)] transition-colors"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  >
-                    {user?.fullName || "Tài khoản"}
-                  </Link>
-                  <Link
-                    href="/tai-khoan/don-hang"
-                    className="hover:text-[var(--color-primary)] transition-colors"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  >
-                    Đơn hàng của tôi
-                  </Link>
+                  {user?.role === "ADMIN" ? (
+                    <Link
+                      href="/admin"
+                      className="font-semibold text-emerald-700 hover:text-emerald-800 transition-colors"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                    >
+                      Kênh Quản trị viên
+                    </Link>
+                  ) : (
+                    <>
+                      <Link
+                        href="/tai-khoan"
+                        className="hover:text-[var(--color-primary)] transition-colors"
+                        onClick={() => setIsMobileMenuOpen(false)}
+                      >
+                        {user?.fullName || "Tài khoản"}
+                      </Link>
+                      <Link
+                        href="/tai-khoan/don-hang"
+                        className="hover:text-[var(--color-primary)] transition-colors"
+                        onClick={() => setIsMobileMenuOpen(false)}
+                      >
+                        Đơn hàng của tôi
+                      </Link>
+                    </>
+                  )}
                   <button
                     onClick={() => {
                       handleLogout();

@@ -37,6 +37,10 @@ export const StoreProducts = ({ products }: StoreProductsProps) => {
                 rating: product.rating || 0,
                 reviews: product.reviewCount || 0,
                 store: product.storeName || "Cửa hàng",
+                storeId:
+                  product.storeId ||
+                  (typeof product.store === "object" ? product.store?.id : undefined),
+                storeName: product.storeName || "Cửa hàng",
                 image: product.image || "/images/products/cachuabi.avif",
                 unit: product.unit || "kg",
                 isExpired: product.isExpired,

@@ -33,6 +33,10 @@ export default function SellerProductsPage() {
     const fetchData = async () => {
       try {
         const store = await storeService.getMyStore();
+        if (!store?.id) {
+          setProducts([]);
+          return;
+        }
         // Lấy toàn bộ sản phẩm của cửa hàng (bao gồm cả sản phẩm Chờ duyệt và Bị từ chối)
         const data = await productService.getProducts({
           storeId: store.id,

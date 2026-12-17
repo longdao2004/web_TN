@@ -7,7 +7,7 @@ export const ContactHero = () => {
       {/* Background Image */}
       <div className="absolute inset-0 z-0">
         <Image
-          src="/images/products/cam.avif"
+          src="/images/banners/chorau.avif"
           alt="AgriMarket Support"
           className="h-full w-full object-cover opacity-20"
           width={500}

@@ -113,7 +113,11 @@ export default function ProfilePage() {
     try {
       const formDataToSend = new FormData();
       formDataToSend.append("fullName", formData.fullName || "");
-      formDataToSend.append("phone", formData.phone || "");
+      // Chỉ gửi phone khi người dùng có nhập để tránh gửi chuỗi rỗng "" đụng ràng buộc unique trong DB
+      const trimmedPhone = (formData.phone || "").trim();
+      if (trimmedPhone) {
+        formDataToSend.append("phone", trimmedPhone);
+      }
       if (avatarFile) {
         formDataToSend.append("avatar", avatarFile);
       }

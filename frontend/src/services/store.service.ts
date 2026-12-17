@@ -101,7 +101,11 @@ export const storeService = {
       },
       body: data,
     });
-    if (!res.ok) throw new Error('Lỗi cập nhật cửa hàng');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      const msg = Array.isArray(err.message) ? err.message[0] : err.message;
+      throw new Error(msg || 'Lỗi cập nhật cửa hàng');
+    }
     return res.json();
   },
 

@@ -35,7 +35,12 @@ export const userService = {
       body: isFormData ? data : JSON.stringify(data),
     });
     if (!res.ok) {
-      throw new Error('Lỗi khi cập nhật thông tin');
+      if (res.status === 401) {
+        throw new Error('UNAUTHORIZED');
+      }
+      const err = await res.json().catch(() => ({}));
+      const msg = Array.isArray(err.message) ? err.message[0] : err.message;
+      throw new Error(msg || 'Lỗi khi cập nhật thông tin');
     }
     return res.json();
   },

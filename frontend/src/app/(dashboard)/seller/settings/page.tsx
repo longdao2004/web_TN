@@ -154,8 +154,21 @@ export default function SellerSettingsPage() {
     }
   };
 
-  // Lưu thông tin cửa hàng (kèm mã khu vực GHN của kho gửi hàng)
+  // Lưu thông tin cửa hàng (kèm kiểm tra trường bắt buộc và mã khu vực GHN của kho gửi hàng)
   const handleSave = async () => {
+    if (!storeName.trim()) {
+      toast.error("Vui lòng nhập tên cửa hàng!");
+      return;
+    }
+    if (!address.trim()) {
+      toast.error("Vui lòng nhập địa chỉ vườn / kho gửi hàng!");
+      return;
+    }
+    if (!phone.trim()) {
+      toast.error("Vui lòng nhập số điện thoại liên hệ của cửa hàng!");
+      return;
+    }
+
     try {
       setIsSaving(true);
 

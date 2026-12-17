@@ -369,20 +369,35 @@ export default function SellerOrdersPage() {
                   </span>
                 </div>
 
-                {/* 4. Thực nhận của Shop */}
-                <div className="flex justify-between items-center pt-2 text-xs bg-emerald-50 text-emerald-800 p-2.5 rounded-lg border border-emerald-100">
-                  <span className="font-medium">👉 Thực nhận của Shop (Tiền hàng):</span>
-                  <span className="font-bold text-sm text-emerald-700">
-                    {(
-                      selectedOrder.items?.reduce(
-                        (sum: number, item: any) =>
-                          sum + item.quantity * item.priceAtPurchase,
-                        0,
-                      ) || 0
-                    ).toLocaleString("vi-VN")}
-                    đ
-                  </span>
-                </div>
+                {/* 4. Phí chiết khấu sàn 5% & Thực nhận của Shop (95%) — đồng bộ với Tổng quan & Xuất Word */}
+                {(() => {
+                  const productSubtotal =
+                    selectedOrder.items?.reduce(
+                      (sum: number, item: any) =>
+                        sum + item.quantity * item.priceAtPurchase,
+                      0,
+                    ) || 0;
+                  const platformFee = Math.round(productSubtotal * 0.05);
+                  const shopNetAmount = productSubtotal - platformFee;
+                  return (
+                    <>
+                      <div className="flex justify-between items-center text-xs text-purple-700 pt-1">
+                        <span>Phí chiết khấu sàn AgriMarket (5% tiền hàng):</span>
+                        <span className="font-semibold">
+                          -{platformFee.toLocaleString("vi-VN")}đ
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center pt-2 text-xs bg-emerald-50 text-emerald-800 p-2.5 rounded-lg border border-emerald-100">
+                        <span className="font-medium">
+                          👉 Thực nhận của Shop (95% tiền hàng):
+                        </span>
+                        <span className="font-bold text-sm text-emerald-700">
+                          {shopNetAmount.toLocaleString("vi-VN")}đ
+                        </span>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             </div>
 

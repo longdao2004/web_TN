@@ -13,13 +13,10 @@ export const StoreIntroduction = ({ introduction }: StoreIntroductionProps) => {
         Giới thiệu cửa hàng
       </h2>
       
-      <div
-        className="prose prose-sm sm:prose-base prose-emerald max-w-none text-gray-600 leading-relaxed whitespace-pre-line
-        prose-headings:font-bold prose-headings:text-gray-900 prose-headings:mb-3 prose-headings:mt-6
-        prose-p:mb-4
-        prose-ul:list-disc prose-ul:pl-5 prose-li:mb-2 prose-li:marker:text-emerald-500"
-        dangerouslySetInnerHTML={{ __html: introduction }}
-      />
+      {/* Hiển thị văn bản mô tả an toàn (không dùng dangerouslySetInnerHTML để phòng chống XSS) */}
+      <div className="text-sm sm:text-base text-gray-600 leading-relaxed whitespace-pre-line break-words">
+        {introduction}
+      </div>
     </div>
   );
 };

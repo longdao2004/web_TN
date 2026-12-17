@@ -52,6 +52,11 @@ export default function SellerCertificatesPage() {
     try {
       setIsLoading(true);
       const store = await storeService.getMyStore();
+      if (!store?.id) {
+        setProducts([]);
+        setCertificates([]);
+        return;
+      }
       const prods = await productService.getProducts({
         storeId: store.id,
         includeUnapproved: true,

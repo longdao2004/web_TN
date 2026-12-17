@@ -175,7 +175,7 @@ export const exportWarehouseDocx = async (
     ],
   });
 
-  const timestamp = today.toISOString().slice(0, 10);
+  const timestamp = formatLocalDateStamp(today);
   await saveDocxBlob(doc, `Bien_Ban_Kiem_Kho_${timestamp}`);
 };
 
@@ -325,7 +325,7 @@ export const exportOrdersDocx = async (orders: any[], storeName: string) => {
     ],
   });
 
-  const timestamp = today.toISOString().slice(0, 10);
+  const timestamp = formatLocalDateStamp(today);
   await saveDocxBlob(doc, `Bang_Ke_Don_Hang_${timestamp}`);
 };
 
@@ -396,9 +396,17 @@ export const exportProductsDocx = async (products: any[], storeName: string) => 
     ],
   });
 
-  const timestamp = today.toISOString().slice(0, 10);
+  const timestamp = formatLocalDateStamp(today);
   await saveDocxBlob(doc, `Danh_Muc_San_Pham_${timestamp}`);
 };
+
+// Định dạng ngày địa phương YYYY-MM-DD cho tên file tải về (tránh lệch 1 ngày so với UTC)
+function formatLocalDateStamp(date: Date): string {
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
 
 // Hàm trợ giúp tạo ô bảng đẹp
 function createTableCell(

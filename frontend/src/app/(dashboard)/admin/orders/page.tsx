@@ -34,11 +34,13 @@ export default function AdminOrdersPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
 
+  // Giá trị lý do hủy mặc định khớp chính xác với <option> đầu tiên trong dropdown
+  const DEFAULT_ADMIN_CANCEL_REASON =
+    "Chủ shop quá hạn 24h không xác nhận và đóng gói";
+
   // State Modal xem chi tiết & can thiệp đơn
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
-  const [cancelReason, setCancelReason] = useState(
-    "Khách hàng gọi Hotline khiếu nại yêu cầu hủy đơn"
-  );
+  const [cancelReason, setCancelReason] = useState(DEFAULT_ADMIN_CANCEL_REASON);
   const [isUpdating, setIsUpdating] = useState(false);
   const [remindMessage, setRemindMessage] = useState(
     "Khách cần nhận gấp trong ngày, vui lòng ưu tiên đóng gói và bàn giao vận chuyển!"
@@ -445,7 +447,7 @@ export default function AdminOrdersPage() {
                         <button
                           onClick={() => {
                             setSelectedOrder(order);
-                            setCancelReason("Khách hàng gọi Hotline khiếu nại yêu cầu hủy đơn");
+                            setCancelReason(DEFAULT_ADMIN_CANCEL_REASON);
                             setRemindMessage(
                               order.adminRemind ||
                                 "Khách cần nhận gấp trong ngày, vui lòng ưu tiên đóng gói và bàn giao vận chuyển!"
@@ -717,7 +719,7 @@ export default function AdminOrdersPage() {
                     </span>
                   </div>
                   <p className="text-[11px] text-amber-800 leading-relaxed">
-                    Chỉ sử dụng quyền này khi phát sinh khiếu nại qua Hotline, chủ shop quá hạn không xử lý, hoặc phát hiện đơn hàng ảo. Khi bấm hủy, hệ thống sẽ tự động hoàn nông sản về kho.
+                    Chỉ sử dụng quyền này khi chủ shop quá hạn không xử lý, phát hiện đơn hàng ảo hoặc hai bên thỏa thuận hủy đơn. Khi bấm hủy, hệ thống sẽ tự động hoàn nông sản về kho.
                   </p>
 
                   <div className="flex flex-col sm:flex-row gap-2 pt-1">

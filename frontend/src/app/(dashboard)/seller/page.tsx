@@ -545,7 +545,11 @@ export default function SellerDashboardPage() {
     if (cachedProducts) return cachedProducts;
     const store = await storeService.getMyStore();
     if (!store?.id) throw new Error("Không tìm thấy thông tin cửa hàng");
-    const prods = await productService.getProducts({ storeId: store.id });
+    // Lấy đầy đủ cả sản phẩm chờ duyệt và bị từ chối khi xuất báo cáo danh mục của cửa hàng
+    const prods = await productService.getProducts({
+      storeId: store.id,
+      includeUnapproved: true,
+    });
     setCachedProducts(prods);
     return prods;
   };

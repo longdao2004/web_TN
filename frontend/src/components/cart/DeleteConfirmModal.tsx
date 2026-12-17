@@ -27,7 +27,10 @@ export const DeleteConfirmModal = ({
       timer = setTimeout(() => setIsAnimating(false), 300);
       document.body.style.overflow = "unset";
     }
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      document.body.style.overflow = "unset";
+    };
   }, [isOpen]);
 
   if (!isOpen && !isAnimating) return null;

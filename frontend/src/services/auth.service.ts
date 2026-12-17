@@ -57,7 +57,11 @@ export const authService = {
       if (res.status === 401) {
         throw new Error('UNAUTHORIZED');
       }
-      throw new Error('SERVER_ERROR');
+      const errorData = await res.json().catch(() => ({}));
+      const msg = Array.isArray(errorData.message)
+        ? errorData.message[0]
+        : errorData.message;
+      throw new Error(msg || 'SERVER_ERROR');
     }
 
     return res.json();

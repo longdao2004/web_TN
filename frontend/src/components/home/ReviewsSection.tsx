@@ -38,7 +38,7 @@ export const ReviewsSection = async () => {
             >
               <div className="flex items-center gap-4 mb-4">
                 <Image
-                  src={review.user?.avatarUrl || "/images/avatars/default.png"}
+                  src={review.user?.avatarUrl || "/images/avatars/av1.avif"}
                   alt={review.user?.fullName || "Khách hàng"}
                   className="h-12 w-12 rounded-full object-cover"
                   width={48}

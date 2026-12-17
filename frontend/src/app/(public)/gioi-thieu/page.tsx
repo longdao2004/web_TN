@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Giới thiệu AgriMarket | Kết nối nông sản sạch',
     description: 'Nền tảng thương mại điện tử giúp kết nối nông dân, cửa hàng nông sản và người tiêu dùng trên toàn quốc.',
-    images: ['/images/products/cayxuongrong.avif'],
+    images: ['/images/banners/canhdong.avif'],
   }
 };
 

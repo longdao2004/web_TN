@@ -140,6 +140,17 @@ export default function CreateProductPage() {
       toast.error("Vui lòng chọn hạn sử dụng!");
       return false;
     }
+    // Kiểm tra ngày thu hoạch không ở tương lai và hạn sử dụng phải sau ngày thu hoạch
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    if (formData.harvestDate > todayStr) {
+      toast.error("Ngày thu hoạch không được lớn hơn ngày hiện tại!");
+      return false;
+    }
+    if (formData.expiryDate <= formData.harvestDate) {
+      toast.error("Hạn sử dụng phải lớn hơn ngày thu hoạch!");
+      return false;
+    }
     if (!imageFile) {
       toast.error("Vui lòng chọn ít nhất 1 ảnh đại diện cho sản phẩm!");
       return false;
@@ -614,7 +625,7 @@ export default function CreateProductPage() {
                   <option value="thùng">Thùng</option>
                   <option value="lít">Lít</option>
                   <option value="túi">Túi</option>
-                  <option value="túi">Khối</option>
+                  <option value="khối">Khối</option>
                 </select>
               </div>
             </div>

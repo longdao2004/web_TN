@@ -38,6 +38,11 @@ export default function EditProductPage() {
     const initData = async () => {
       try {
         const store = await storeService.getMyStore();
+        if (!store?.id) {
+          toast.error("Không tìm thấy thông tin cửa hàng của bạn!");
+          router.push("/seller/products");
+          return;
+        }
         setStoreId(store.id);
 
         const cats = await categoryService.getAllCategories();
@@ -46,6 +51,11 @@ export default function EditProductPage() {
         const resProduct = await fetch(
           `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000"}/products/${id}`
         );
+        if (!resProduct.ok) {
+          toast.error("Không tìm thấy sản phẩm hoặc sản phẩm đã bị xóa!");
+          router.push("/seller/products");
+          return;
+        }
         const product = await resProduct.json();
 
         // Lấy thông tin lô mới nhất để đọc giá niêm yết, quy cách và bảo quản hiện tại
@@ -293,6 +303,7 @@ export default function EditProductPage() {
                   <option value="thùng">Thùng</option>
                   <option value="lít">Lít</option>
                   <option value="túi">Túi</option>
+                  <option value="khối">Khối</option>
                 </select>
               </div>
             </div>

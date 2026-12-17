@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { PageContainer } from "@/components/layout/core";
 import {
@@ -37,22 +37,34 @@ export default function CartPage() {
 
   const [deleteItemId, setDeleteItemId] = useState<string | null>(null);
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
+  // Chỉ tự động chọn toàn bộ giỏ 1 lần khi mới nạp, tránh tự tích lại khi người dùng cố tình bỏ chọn hết
+  const hasInitializedSelectionRef = useRef(false);
 
-  // Tự động khởi tạo khi tải giỏ hàng: Chọn tất cả các món chưa hết hạn
+  // Tự động khởi tạo khi tải giỏ hàng: Chọn tất cả các món còn hạn và còn tồn kho
   useEffect(() => {
     if (items.length > 0) {
       setSelectedItemIds((prev) => {
-        // Chỉ giữ lại các món còn tồn tại VÀ chưa hết hạn
+        // Chỉ giữ lại các món còn tồn tại, chưa hết hạn và còn hàng
         const validPrev = prev.filter((id) =>
-          items.some((item) => item.id === id && !item.isExpired)
+          items.some(
+            (item) =>
+              item.id === id && !item.isExpired && (item.maxQuantity ?? 1) > 0,
+          ),
         );
+        if (hasInitializedSelectionRef.current) {
+          return validPrev;
+        }
+        hasInitializedSelectionRef.current = true;
         if (validPrev.length > 0) return validPrev;
 
-        // Nếu chưa chọn món nào: Mặc định chọn tất cả sản phẩm còn hạn của giỏ
-        const activeItems = items.filter((i) => !i.isExpired);
+        // Lần đầu mở giỏ: Mặc định chọn tất cả sản phẩm còn hạn & còn hàng
+        const activeItems = items.filter(
+          (i) => !i.isExpired && (i.maxQuantity ?? 1) > 0,
+        );
         return activeItems.map((i) => i.id);
       });
     } else {
+      hasInitializedSelectionRef.current = false;
       setSelectedItemIds([]);
     }
   }, [items]);
@@ -83,9 +95,13 @@ export default function CartPage() {
     const targetItem = items.find((i) => i.id === id);
     if (!targetItem) return;
 
-    // Chặn người dùng nếu cố tích chọn sản phẩm đã hết hạn
+    // Chặn người dùng nếu cố tích chọn sản phẩm đã hết hạn hoặc hết tồn kho
     if (targetItem.isExpired) {
       toast.error("Sản phẩm này đã hết hạn sử dụng, vui lòng xóa khỏi giỏ hàng!");
+      return;
+    }
+    if ((targetItem.maxQuantity ?? 1) <= 0) {
+      toast.error("Sản phẩm này hiện đã hết hàng trong kho!");
       return;
     }
 

@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 import { Header } from "@/components/layout/PublicLayout/Header";
 import { Footer } from "@/components/layout/PublicLayout/Footer";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { authService } from "@/services/auth.service";
 import { useAuthStore } from "@/store/auth.store";
 
@@ -43,6 +44,10 @@ export default function SellerPortalPage() {
     storeAddress: "",
     storeDescription: "",
   });
+
+  // Trạng thái đồng ý điều khoản & phí chiết khấu hoa hồng sàn 5%
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [agreeTermsError, setAgreeTermsError] = useState("");
 
   useEffect(() => {
     setMounted(true);
@@ -68,11 +73,19 @@ export default function SellerPortalPage() {
       return;
     }
 
-    const phoneRegex = /(84|0[3|5|7|8|9])+([0-9]{8})\b/;
+    const phoneRegex = /^(84|0[3|5|7|8|9])([0-9]{8})$/;
     if (!phoneRegex.test(registerForm.phone.trim())) {
       toast.error(
         "Số điện thoại không hợp lệ (gồm 10 chữ số theo đầu số Việt Nam)!"
       );
+      return;
+    }
+
+    if (!agreeTerms) {
+      const msg =
+        "Vui lòng đồng ý với điều khoản và mức hoa hồng sàn 5% trước khi gửi hồ sơ!";
+      setAgreeTermsError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -110,6 +123,8 @@ export default function SellerPortalPage() {
         storeAddress: "",
         storeDescription: "",
       });
+      setAgreeTerms(false);
+      setAgreeTermsError("");
       setRegisteredSuccess(true);
     } catch (error: any) {
       toast.error(error?.message || "Đăng ký mở gian hàng thất bại!");
@@ -420,6 +435,52 @@ export default function SellerPortalPage() {
                         />
                       </div>
                     </div>
+                  </div>
+
+                  {/* Ô tích điều khoản mở gian hàng và đồng ý mức hoa hồng sàn 5% */}
+                  <div className="space-y-1 pt-1">
+                    <div className="flex items-start gap-2">
+                      <div className="flex h-5 items-center">
+                        <Checkbox
+                          id="sellerAgreeTerms"
+                          name="sellerAgreeTerms"
+                          checked={agreeTerms}
+                          onChange={(e) => {
+                            setAgreeTerms(e.target.checked);
+                            if (e.target.checked) setAgreeTermsError("");
+                          }}
+                        />
+                      </div>
+                      <label
+                        htmlFor="sellerAgreeTerms"
+                        className="text-sm text-gray-600 leading-snug cursor-pointer select-none"
+                      >
+                        Tôi đồng ý với{" "}
+                        <Link
+                          href="#"
+                          className="font-medium text-emerald-600 hover:text-emerald-500 hover:underline"
+                        >
+                          Điều khoản sử dụng
+                        </Link>
+                        ,{" "}
+                        <Link
+                          href="#"
+                          className="font-medium text-emerald-600 hover:text-emerald-500 hover:underline"
+                        >
+                          Chính sách Người bán
+                        </Link>{" "}
+                        và mức{" "}
+                        <span className="font-semibold text-gray-800">
+                          hoa hồng sàn 5%
+                        </span>{" "}
+                        trên giá trị sản phẩm mỗi đơn hàng hoàn thành của AgriMarket.
+                      </label>
+                    </div>
+                    {agreeTermsError && (
+                      <p className="text-sm text-red-500 mt-1 ml-6">
+                        {agreeTermsError}
+                      </p>
+                    )}
                   </div>
 
                   <button

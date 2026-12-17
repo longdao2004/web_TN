@@ -10,23 +10,38 @@ function GoogleCallbackContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const setToken = useAuthStore((state) => state.setToken);
+  const fetchUser = useAuthStore((state) => state.fetchUser);
 
   useEffect(() => {
     const token = searchParams.get("token");
 
-    if (token) {
-      // Lưu token vào trạng thái và localStorage
+    if (!token) {
+      toast.error("Đăng nhập thất bại. Vui lòng thử lại.");
+      router.push("/dang-nhap");
+      return;
+    }
+
+    // Lưu token và tải xong thông tin user để điều hướng đúng trang theo vai trò (ADMIN / SELLER / BUYER)
+    const handleGoogleRedirect = async () => {
       setToken(token);
+      await fetchUser();
+      const currentUser = useAuthStore.getState().user;
+
       toast.success("Đăng nhập bằng Google thành công!", {
         description: "Chào mừng bạn đến với AgriMarket.",
       });
-      // Chuyển hướng về trang chủ
-      router.push("/");
-    } else {
-      toast.error("Đăng nhập thất bại. Vui lòng thử lại.");
-      router.push("/dang-nhap");
-    }
-  }, [searchParams, router, setToken]);
+
+      if (currentUser?.role === "ADMIN") {
+        router.replace("/admin");
+      } else if (currentUser?.role === "SELLER") {
+        router.replace("/seller");
+      } else {
+        router.replace("/");
+      }
+    };
+
+    handleGoogleRedirect();
+  }, [searchParams, router, setToken, fetchUser]);
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">

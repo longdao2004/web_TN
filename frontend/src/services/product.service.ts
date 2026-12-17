@@ -35,19 +35,13 @@ export const productService = {
     if (!res.ok) throw new Error('Lỗi khi lấy danh sách sản phẩm');
     const data = await res.json();
     const result = data.map((item: any) => {
-      //  Sắp xếp lấy lô mới nhất cho từng sản phẩm ngoài danh sách
-    const sorted = (item.batches || []).slice().sort((a: any, b: any) => 
-        new Date(b.createdAt || b.harvestDate || 0).getTime() - new Date(a.createdAt || a.harvestDate || 0).getTime()
+      // Đồng bộ tuyệt đối với trang chi tiết, giỏ hàng và tạo đơn ở Backend: luôn lấy lô mới nhất (createdAt giảm dần)
+      const sorted = (item.batches || []).slice().sort(
+        (a: any, b: any) =>
+          new Date(b.createdAt || b.harvestDate || 0).getTime() -
+          new Date(a.createdAt || a.harvestDate || 0).getTime(),
       );
-      
-      const activeBatches = (item.batches || []).filter((b: any) => 
-        new Date(b.expiryDate).getTime() > Date.now()
-      );
-      const discountedBatch = activeBatches.find((b: any) => 
-        b.originalPrice && b.originalPrice > b.price
-      );
-      // Nếu có lô đang giảm giá ưu tiên lấy lô đó, nếu không lấy lô mới nhất
-      const latest = discountedBatch || sorted[0];
+      const latest = sorted[0];
       const rawPrice = latest?.price || 0;
       const rawOriginalPrice = latest?.originalPrice || null;
       const actualPrice = rawPrice;

@@ -62,7 +62,7 @@ export const ProductCardExtended = ({
           price: product.price,
           originalPrice: product.originalPrice,
           quantity: 1,
-          maxQuantity: 10,
+          maxQuantity: product.stock || 1,
           store: {
             id: product.storeId || (product as any).store?.id || "store-1",
             name: product.storeName || (product as any).store?.name || (product as any).store || "Cửa hàng",
@@ -220,13 +220,19 @@ export const ProductCardExtended = ({
             <button
               type="button"
               onClick={handleAddToCart}
-              disabled={isLoading || product.isExpired}
+              disabled={isLoading || product.isExpired || (product.stock !== undefined && product.stock <= 0)}
               className={`h-7 w-7 shrink-0 rounded-lg flex items-center justify-center border transition-all duration-200 ${
-                product.isExpired
+                product.isExpired || (product.stock !== undefined && product.stock <= 0)
                   ? "border-gray-200 bg-gray-50/50 text-gray-300 cursor-not-allowed"
                   : "border-gray-200 bg-white text-gray-500 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 active:scale-95 shadow-none"
               }`}
-              title={product.isExpired ? "Sản phẩm đã hết hạn" : "Thêm vào giỏ"}
+              title={
+                product.isExpired
+                  ? "Sản phẩm đã hết hạn"
+                  : product.stock !== undefined && product.stock <= 0
+                    ? "Sản phẩm đã hết hàng"
+                    : "Thêm vào giỏ"
+              }
             >
               {isLoading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />

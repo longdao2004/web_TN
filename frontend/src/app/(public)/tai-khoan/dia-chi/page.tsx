@@ -148,9 +148,11 @@ export default function AddressPage() {
       const hasFullRegion = Boolean(
         selectedProvinceId && selectedDistrictId && selectedWardCode,
       );
+      const trimmedPhone = (profile?.phone || "").trim();
       const updatedProfile = await userService.updateProfile({
         fullName: profile?.fullName || "",
-        phone: profile?.phone || "",
+        // Không gửi phone rỗng "" để tránh lỗi trùng unique với tài khoản Google chưa cập nhật SĐT
+        ...(trimmedPhone ? { phone: trimmedPhone } : {}),
         address: fullAddress,
         ...(hasFullRegion
           ? {

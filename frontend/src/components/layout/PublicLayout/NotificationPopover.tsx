@@ -173,13 +173,13 @@ export const NotificationPopover = () => {
     // CHỈ thông báo cho tài khoản BUYER đã từng nộp đơn đăng ký gian hàng và nay được Admin duyệt lên SELLER
     if (user?.role === "SELLER" && user?.id) {
       const pendingKey = `store_pending_approval_${user.id}`;
+      const toastKey = `store_approved_toast_${myStore.id}`;
       const wasPending = localStorage.getItem(pendingKey);
+      const alreadyToasted = localStorage.getItem(toastKey);
 
-      // Chỉ kích hoạt Toast nếu tài khoản này có cờ chờ duyệt nộp từ trước
-      if (wasPending) {
-        // Đã thông báo thành công: Xóa cờ chờ duyệt để không bao giờ lặp lại
-        localStorage.removeItem(pendingKey);
-        localStorage.setItem(`store_approved_toast_${myStore.id}`, "true");
+      // Chỉ kích hoạt Toast 1 lần (không xóa pendingKey ngay để người dùng vẫn thấy banner khi mở chuông thông báo)
+      if (wasPending && !alreadyToasted) {
+        localStorage.setItem(toastKey, "true");
 
         toast.success(
           `🎉 Chúc mừng bạn! Gian hàng "${myStore.name}" đã được phê duyệt!`,

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, Suspense } from "react";
+import React, { useState, useMemo, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { toast } from "sonner";
@@ -72,6 +72,10 @@ function CheckoutContent() {
   }, [isBuyNow, buyNowItem, cartItems, selectedItemIds]);
 
   const [isMounted, setIsMounted] = useState(false);
+  // Chờ nạp giỏ hàng từ Backend khi F5 trang thanh toán để không bị đá nhầm về /gio-hang
+  const [isCartReady, setIsCartReady] = useState(false);
+  // Đảm bảo chỉ tự điền thông tin người nhận 1 lần cho mỗi tài khoản, không ghi đè nội dung khách đang gõ
+  const initializedUserIdRef = useRef<string | null>(null);
   const [fullNameText, setFullNameText] = useState("");
   const [phoneText, setPhoneText] = useState("");
   const [addressText, setAddressText] = useState("");
@@ -172,13 +176,39 @@ function CheckoutContent() {
   ]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setIsMounted(true), 0);
-    return () => clearTimeout(timer);
+    setIsMounted(true);
   }, []);
 
-  // Tự động điền dữ liệu người dùng & khôi phục khu vực giao hàng GHN (ưu tiên Database -> localStorage -> tự dò địa chỉ cũ)
+  // Nạp lại giỏ hàng khi vào hoặc F5 trang /thanh-toan (nếu không phải luồng Mua ngay)
   useEffect(() => {
-    if (!user) return;
+    if (!isMounted) return;
+    if (isBuyNow || !isAuthenticated) {
+      setIsCartReady(true);
+      return;
+    }
+    if (cartItems.length > 0) {
+      setIsCartReady(true);
+      return;
+    }
+
+    let cancelled = false;
+    fetchCart().finally(() => {
+      if (!cancelled) setIsCartReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isMounted, isBuyNow, isAuthenticated, cartItems.length, fetchCart]);
+
+  // Tự động điền dữ liệu người dùng & khôi phục khu vực giao hàng GHN (chỉ chạy 1 lần cho mỗi user.id để không ghi đè dữ liệu khách đang nhập)
+  useEffect(() => {
+    if (!user) {
+      initializedUserIdRef.current = null;
+      return;
+    }
+    if (initializedUserIdRef.current === user.id) return;
+    initializedUserIdRef.current = user.id;
+
     setFullNameText(user.fullName || "");
     setPhoneText(user.phone || "");
 
@@ -233,34 +263,43 @@ function CheckoutContent() {
     };
   }, [user, provinces, selectedProvinceId]);
 
-  // Kiểm tra bảo mật và chuyển hướng nếu giỏ hàng rỗng
+  // Kiểm tra bảo mật và chuyển hướng nếu giỏ hàng rỗng (chỉ chạy sau khi giỏ hàng đã nạp xong)
   useEffect(() => {
-    if (isMounted) {
-      if (!isAuthenticated) {
-        toast.error("Vui lòng đăng nhập để thanh toán!");
-        router.push("/dang-nhap");
-        return;
-      }
+    if (!isMounted) return;
 
-      // CHẶN ADMIN KHÔNG CHO VÀO THANH TOÁN
-      if (user?.role === "ADMIN") {
-        toast.warning(
-          "Tài khoản Quản trị viên chỉ có chức năng quản trị, không thể thực hiện đặt hàng!",
-        );
-        router.push("/admin");
-        return;
-      }
-
-      if (items.length === 0 && !isSuccess) {
-        if (isBuyNow) {
-          toast.error("Không tìm thấy sản phẩm");
-        } else {
-          toast.info("Giỏ hàng của bạn đang trống");
-        }
-        router.push("/gio-hang");
-      }
+    if (!isAuthenticated) {
+      toast.error("Vui lòng đăng nhập để thanh toán!");
+      router.push("/dang-nhap");
+      return;
     }
-  }, [isMounted, items.length, isSuccess, isBuyNow, router, isAuthenticated, user]);
+
+    // CHẶN ADMIN KHÔNG CHO VÀO THANH TOÁN
+    if (user?.role === "ADMIN") {
+      toast.warning(
+        "Tài khoản Quản trị viên chỉ có chức năng quản trị, không thể thực hiện đặt hàng!",
+      );
+      router.push("/admin");
+      return;
+    }
+
+    if (isCartReady && items.length === 0 && !isSuccess) {
+      if (isBuyNow) {
+        toast.error("Không tìm thấy sản phẩm");
+      } else {
+        toast.info("Giỏ hàng của bạn đang trống");
+      }
+      router.push("/gio-hang");
+    }
+  }, [
+    isMounted,
+    isCartReady,
+    items.length,
+    isSuccess,
+    isBuyNow,
+    router,
+    isAuthenticated,
+    user,
+  ]);
 
   // 1. PHÂN NHÓM SẢN PHẨM THEO TỪNG GIAN HÀNG ĐỂ QUẢN LÝ VẬN CHUYỂN RIÊNG BIỆT
   const storeGroups = useMemo(() => {
@@ -608,6 +647,10 @@ function CheckoutContent() {
         provider,
       });
 
+      // Đánh dấu đã đặt đơn thành công TRƯỚC khi dọn giỏ / xóa buyNowItem
+      // để tránh useEffect thấy items rỗng và tự redirect về /gio-hang trước khi chuyển sang VNPay hoặc trang kết quả
+      setIsSuccess(true);
+
       if (isBuyNow) {
         clearBuyNowItem();
       } else {
@@ -618,7 +661,6 @@ function CheckoutContent() {
       if (provider === "VNPAY" && paymentRes.url) {
         window.location.href = paymentRes.url;
       } else {
-        setIsSuccess(true);
         toast.success("Đặt hàng thành công!", {
           description: "Cảm ơn bạn đã mua sắm tại AgriMarket.",
           duration: 5000,
@@ -631,13 +673,22 @@ function CheckoutContent() {
         );
       }
     } catch (error: any) {
+      setIsSuccess(false);
       toast.error(error.message || "Lỗi đặt hàng. Vui lòng thử lại!");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  if (!isMounted || (items.length === 0 && !isSuccess)) {
+  if (!isMounted || !isCartReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50/50 text-gray-500 text-sm">
+        Đang tải thông tin thanh toán...
+      </div>
+    );
+  }
+
+  if (items.length === 0 && !isSuccess) {
     return null;
   }
 
