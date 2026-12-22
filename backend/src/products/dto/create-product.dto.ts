@@ -4,10 +4,12 @@ import {
   IsOptional,
   IsNumber,
   IsDate,
+  IsEnum,
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { LogisticsTier } from '@prisma/client';
 
 export class CreateProductDto {
   // --- Thông tin chung của nông sản ---
@@ -91,4 +93,18 @@ export class CreateProductDto {
   @IsOptional()
   @IsString({ message: 'Điều kiện bảo quản phải là chuỗi ký tự' })
   storageCondition?: string;
+
+  // --- Cấp độ bảo quản & vận chuyển (Quyết định phương thức giao hàng Hỏa tốc / Chuỗi lạnh / Tiêu chuẩn) ---
+  @ApiPropertyOptional({
+    enum: LogisticsTier,
+    example: LogisticsTier.DRY_STABLE,
+    description:
+      'ULTRA_FRESH: Siêu tươi (bắt buộc Hỏa tốc) | CHILLED: Bảo quản mát 2-8°C (Chuỗi lạnh/Hỏa tốc) | DRY_STABLE: Hàng khô',
+  })
+  @IsOptional()
+  @IsEnum(LogisticsTier, {
+    message:
+      'Cấp độ bảo quản phải là ULTRA_FRESH, CHILLED hoặc DRY_STABLE',
+  })
+  logisticsTier?: LogisticsTier;
 }
