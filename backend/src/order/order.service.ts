@@ -244,8 +244,10 @@ export class OrderService {
       const createdOrders: any[] = [];
       let grandTotal = 0;
 
+      // duyệt từng shop trong giỏ hàng để tạo đơn riêng
       for (const storeId of Object.keys(itemsByStore)) {
         const storeItems = itemsByStore[storeId];
+        // Tính tổng tiền hàng của từng cửa hàng (chưa tính phí ship)
         let storeTotal = 0;
         const validatedItems: Array<{ item: (typeof storeItems)[number]; latestBatch: any }> = [];
 
@@ -320,7 +322,7 @@ export class OrderService {
         }
         const finalStoreTotal = storeTotal + storeShippingFee;
 
-        // Trừ tồn kho nguyên tử có điều kiện (quantity >= item.quantity) trước khi tạo đơn để chống overselling
+        // Trừ tồn kho có điều kiện (quantity >= item.quantity) trước khi tạo đơn để chống overselling
         for (const { item, latestBatch } of validatedItems) {
           const decremented = await tx.productBatch.updateMany({
             where: { id: latestBatch.id, quantity: { gte: item.quantity } },
