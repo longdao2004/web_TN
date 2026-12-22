@@ -23,6 +23,7 @@ export default function EditProductPage() {
     categoryId: "",
     specification: "",
     storageCondition: "",
+    logisticsTier: "DRY_STABLE",
   });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>("");
@@ -75,6 +76,7 @@ export default function EditProductPage() {
           categoryId: product.categoryId || (cats.length > 0 ? cats[0].id : ""),
           specification: latestBatch?.specification || "",
           storageCondition: latestBatch?.storageCondition || "",
+          logisticsTier: product.logisticsTier || "DRY_STABLE",
         });
 
         setModerationStatus(product.moderationStatus || (product.isActive === false ? "PENDING" : "APPROVED"));
@@ -125,6 +127,7 @@ export default function EditProductPage() {
       apiData.append("storeId", storeId);
       apiData.append("specification", formData.specification.trim());
       apiData.append("storageCondition", formData.storageCondition.trim());
+      apiData.append("logisticsTier", formData.logisticsTier || "DRY_STABLE");
 
       if (imageFile) {
         apiData.append("images", imageFile);
@@ -336,6 +339,30 @@ export default function EditProductPage() {
                   placeholder="VD: Bảo quản ngăn mát 2-8°C..."
                   className="w-full px-4 py-2.5 text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-emerald-500 outline-none transition"
                 />
+              </div>
+              <div className="col-span-full">
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Cấp độ bảo quản & vận chuyển <span className="text-red-500">*</span>
+                </label>
+                <select
+                  name="logisticsTier"
+                  value={formData.logisticsTier}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2.5 text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-emerald-500 outline-none transition"
+                >
+                  <option value="DRY_STABLE">
+                    Hàng khô / Bảo quản thường — Gạo, đồ sấy, hạt khô (Mở tất cả gói giao)
+                  </option>
+                  <option value="CHILLED">
+                    Bảo quản mát (2°C - 8°C) — Trái cây tươi, sữa chua, bơ... (Chuỗi lạnh / Hỏa tốc)
+                  </option>
+                  <option value="ULTRA_FRESH">
+                    Siêu tươi ngắn ngày — Thịt, cá, rau lá, sữa tươi... (Bắt buộc Giao Hỏa tốc)
+                  </option>
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Quyết định phương thức vận chuyển tự động (Hỏa tốc / Chuỗi lạnh / Tiêu chuẩn) tại trang thanh toán.
+                </p>
               </div>
             </div>
           </div>

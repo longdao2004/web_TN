@@ -15,11 +15,21 @@ import { orderService } from "@/services/order.service";
 import { formatOrderCode, formatBatchCode } from "@/utils/order";
 import { toast } from "sonner";
 
+// Danh sách lý do hủy đơn chuẩn hóa dành cho Người bán (gửi về BE để hiển thị minh bạch cho Người mua & Admin)
+const SELLER_CANCEL_REASONS = [
+  "Sản phẩm tạm hết hàng / không đủ số lượng giao",
+  "Nông sản không đạt chất lượng giao hàng",
+  "Không liên hệ được khách hàng để xác nhận đơn",
+  "Khách hàng yêu cầu hủy đơn",
+];
+
 export default function SellerOrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [showCancelForm, setShowCancelForm] = useState(false);
+  const [cancelReason, setCancelReason] = useState(SELLER_CANCEL_REASONS[0]);
 
   // 1. Hàm tải danh sách đơn hàng từ Backend
   const fetchOrders = async () => {
@@ -38,26 +48,51 @@ export default function SellerOrdersPage() {
     fetchOrders();
   }, []);
 
-  // 2. Hàm Cập nhật trạng thái đơn (Khi người bán bấm Duyệt / Giao / Hủy)
-  const handleUpdateStatus = async (orderId: string, newStatus: string) => {
+  // 2. Hàm Cập nhật trạng thái đơn (Khi người bán bấm Duyệt / Giao / Hủy kèm lý do)
+  const handleUpdateStatus = async (
+    orderId: string,
+    newStatus: string,
+    reason?: string,
+  ) => {
     try {
       setIsUpdating(true);
-      const updated = await orderService.updateOrderStatus(orderId, newStatus);
+      const updated = await orderService.updateOrderStatus(
+        orderId,
+        newStatus,
+        reason,
+      );
       if (newStatus === "SHIPPING" && updated?.trackingCode) {
         toast.success(
           `Đã bàn giao vận chuyển GHN! Mã vận đơn: ${updated.trackingCode}`,
           { duration: 6000 },
         );
+      } else if (newStatus === "CANCELLED") {
+        toast.success("Đã hủy đơn hàng và hoàn lại số lượng vào kho!");
       } else {
         toast.success("Cập nhật trạng thái thành công!");
       }
       setSelectedOrder(null); // Đóng popup
+      setShowCancelForm(false);
+      setCancelReason(SELLER_CANCEL_REASONS[0]);
       fetchOrders(); // Tải lại danh sách đơn hàng cho mới
     } catch (error: any) {
       toast.error("Lỗi: " + error.message);
     } finally {
       setIsUpdating(false);
     }
+  };
+
+  // Mở / đóng popup chi tiết và đặt lại trạng thái form hủy đơn
+  const handleOpenOrderDetail = (order: any) => {
+    setSelectedOrder(order);
+    setShowCancelForm(false);
+    setCancelReason(SELLER_CANCEL_REASONS[0]);
+  };
+
+  const handleCloseOrderDetail = () => {
+    setSelectedOrder(null);
+    setShowCancelForm(false);
+    setCancelReason(SELLER_CANCEL_REASONS[0]);
   };
 
   // 3. Hàm dịch Trạng thái từ Database (Tiếng Anh) sang Tiếng Việt có màu
@@ -178,7 +213,7 @@ export default function SellerOrdersPage() {
                       </td>
                       <td className="p-4 flex items-center justify-center">
                         <button
-                          onClick={() => setSelectedOrder(order)}
+                          onClick={() => handleOpenOrderDetail(order)}
                           className="text-gray-500 hover:bg-emerald-50 hover:text-emerald-600 px-3 py-1.5 rounded-lg flex items-center gap-2 text-sm font-medium transition cursor-pointer"
                         >
                           <Eye className="w-4 h-4" /> Chi tiết
@@ -208,7 +243,7 @@ export default function SellerOrdersPage() {
                 </p>
               </div>
               <button
-                onClick={() => setSelectedOrder(null)}
+                onClick={handleCloseOrderDetail}
                 className="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition"
               >
                 <X className="w-5 h-5" />
@@ -404,12 +439,10 @@ export default function SellerOrdersPage() {
             {/* Footer Modal: Các nút thao tác theo từng trạng thái đơn hàng */}
             <div className="p-5 border-t border-gray-100 flex flex-wrap justify-end gap-3 bg-gray-50">
               {/* 1. Trạng thái PENDING (Chờ xác nhận) */}
-              {selectedOrder.status === "PENDING" && (
+              {selectedOrder.status === "PENDING" && !showCancelForm && (
                 <>
                   <button
-                    onClick={() =>
-                      handleUpdateStatus(selectedOrder.id, "CANCELLED")
-                    }
+                    onClick={() => setShowCancelForm(true)}
                     disabled={isUpdating}
                     className="px-5 py-2.5 flex items-center gap-2 bg-red-100 text-red-700 font-medium hover:bg-red-200 rounded-xl transition disabled:opacity-50 cursor-pointer"
                   >
@@ -425,6 +458,56 @@ export default function SellerOrdersPage() {
                     <Package className="w-5 h-5" /> Xác nhận & Đóng gói
                   </button>
                 </>
+              )}
+
+              {/* Form chọn lý do hủy đơn cho Người bán trước khi xác nhận hủy */}
+              {selectedOrder.status === "PENDING" && showCancelForm && (
+                <div className="w-full bg-rose-50/80 border border-rose-200 rounded-xl p-4 space-y-3">
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold text-rose-800 uppercase tracking-wider">
+                      Chọn lý do hủy đơn hàng
+                    </p>
+                    <p className="text-xs text-rose-700">
+                      Lý do này sẽ được hiển thị tới người mua và hệ thống sẽ tự động hoàn tồn kho về lô hàng.
+                    </p>
+                  </div>
+                  <select
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    className="w-full px-3 py-2 text-sm bg-white border border-rose-300 rounded-xl outline-none text-gray-800 font-medium"
+                  >
+                    {SELLER_CANCEL_REASONS.map((reason) => (
+                      <option key={reason} value={reason}>
+                        {reason}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowCancelForm(false)}
+                      disabled={isUpdating}
+                      className="px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 hover:bg-gray-100 rounded-xl transition cursor-pointer"
+                    >
+                      Quay lại
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleUpdateStatus(
+                          selectedOrder.id,
+                          "CANCELLED",
+                          cancelReason,
+                        )
+                      }
+                      disabled={isUpdating}
+                      className="px-4 py-2 text-sm font-semibold flex items-center gap-1.5 bg-rose-600 text-white hover:bg-rose-700 rounded-xl transition shadow-sm disabled:opacity-50 cursor-pointer"
+                    >
+                      <XCircle className="w-4 h-4" />
+                      {isUpdating ? "Đang hủy..." : "Xác nhận hủy đơn"}
+                    </button>
+                  </div>
+                </div>
               )}
 
               {/* 2. Trạng thái PACKING (Đang đóng gói) */}

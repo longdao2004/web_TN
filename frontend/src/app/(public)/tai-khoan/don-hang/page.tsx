@@ -37,6 +37,8 @@ type Order = {
     provider?: string;
     isSuccess?: boolean;
   };
+  cancelledBy?: string | null;
+  cancelReason?: string | null;
 };
 
 const getStatusConfig = (status: string) => {
@@ -136,6 +138,26 @@ export default function OrderHistoryPage() {
               </div>
             </div>
             
+            {/* Hiển thị người hủy và lý do hủy đối với các đơn hàng đã bị hủy */}
+            {order.status === "CANCELLED" && (
+              <div className="px-4 sm:px-6 py-3 bg-rose-50/80 border-b border-rose-100 flex items-start gap-2.5 text-xs sm:text-sm">
+                <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="text-rose-800 leading-relaxed">
+                  <span className="font-semibold">
+                    {order.cancelledBy === "ADMIN"
+                      ? "Đơn bị hủy bởi Quản trị viên"
+                      : order.cancelledBy === "SELLER"
+                        ? "Đơn bị hủy bởi Cửa hàng"
+                        : order.cancelledBy === "BUYER"
+                          ? "Bạn đã chủ động hủy đơn"
+                          : "Đơn hàng đã bị hủy"}
+                    {order.cancelReason ? ": " : "."}
+                  </span>
+                  {order.cancelReason && <span>{order.cancelReason}</span>}
+                </div>
+              </div>
+            )}
+
             <div className="p-4 sm:p-6 flex flex-col gap-4">
               {(order.items || []).map((item, idx) => (
                 <div key={idx} className="flex gap-4">

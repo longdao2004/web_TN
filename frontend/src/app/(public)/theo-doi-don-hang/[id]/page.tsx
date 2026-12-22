@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { XCircle } from "lucide-react";
 import { PageContainer } from "@/components/layout/core";
 import {
   Breadcrumb,
@@ -131,6 +132,8 @@ export default function OrderTrackingPage() {
               : "Thanh toán khi nhận hàng (COD)",
           shippingFee: foundOrder.shippingFee || 0,
           discount: 0,
+          cancelledBy: foundOrder.cancelledBy || null,
+          cancelReason: foundOrder.cancelReason || null,
         });
       }
     } catch (error: any) {
@@ -189,6 +192,31 @@ export default function OrderTrackingPage() {
 
           {/* [Thực tế] Sử dụng hàm sinh timeline tự động theo trạng thái thật của đơn hàng */}
           <OrderStatusTimeline steps={generateOrderTimeline(order.status)} />
+
+          {/* Khung thông báo người hủy & lý do hủy đơn hàng (đồng bộ với phía Quản trị viên / Người bán) */}
+          {order.status === "CANCELLED" && (
+            <div className="p-4 sm:p-5 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-3">
+              <XCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-rose-800">
+                  Đơn hàng đã bị hủy{" "}
+                  {order.cancelledBy === "ADMIN"
+                    ? "(Trọng tài Quản trị viên can thiệp)"
+                    : order.cancelledBy === "SELLER"
+                      ? "(Do gian hàng hủy đơn)"
+                      : order.cancelledBy === "BUYER"
+                        ? "(Bạn đã chủ động hủy đơn)"
+                        : ""}
+                </p>
+                <p className="text-sm text-rose-700">
+                  Lý do:{" "}
+                  <span className="font-medium">
+                    {order.cancelReason || "Giao dịch thanh toán không thành công hoặc đã hủy"}
+                  </span>
+                </p>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
             {/* Cột trái */}

@@ -59,14 +59,27 @@ const getNotificationInfo = (order: any) => {
         iconColor: "text-emerald-500",
         iconBg: "bg-emerald-50",
       };
-    case "CANCELLED":
+    case "CANCELLED": {
+      // Hiển thị rõ đối tượng hủy đơn (Quản trị viên / Cửa hàng / Bạn) kèm lý do hủy cụ thể từ BE
+      const actorPrefix =
+        order.cancelledBy === "ADMIN"
+          ? "[Quản trị viên] "
+          : order.cancelledBy === "SELLER"
+            ? "[Cửa hàng] "
+            : order.cancelledBy === "BUYER"
+              ? "[Bạn] "
+              : "";
+      const cancelDesc = order.cancelReason
+        ? `${actorPrefix}${order.cancelReason}`
+        : "Đơn hàng đã bị hủy.";
       return {
         title: `Đơn hàng ${orderCode} đã hủy`,
-        desc: "Đơn hàng đã được hủy và tồn kho đã hoàn lại.",
+        desc: cancelDesc,
         icon: XCircle,
         iconColor: "text-rose-500",
         iconBg: "bg-rose-50",
       };
+    }
     default:
       return {
         title: `Đơn hàng ${orderCode}`,

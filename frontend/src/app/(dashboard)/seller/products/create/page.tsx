@@ -34,6 +34,7 @@ const INITIAL_PRODUCT_DATA = {
   categoryId: "",
   specification: "",
   storageCondition: "",
+  logisticsTier: "DRY_STABLE",
 };
 
 export default function CreateProductPage() {
@@ -199,6 +200,7 @@ export default function CreateProductPage() {
       payload.append("expiryDate", new Date(formData.expiryDate).toISOString());
       payload.append("specification", formData.specification.trim());
       payload.append("storageCondition", formData.storageCondition.trim());
+      payload.append("logisticsTier", formData.logisticsTier || "DRY_STABLE");
       payload.append("categoryId", formData.categoryId);
       payload.append("storeId", storeId);
       payload.append("image", imageFile!);
@@ -407,6 +409,32 @@ export default function CreateProductPage() {
                   className="w-full px-4 py-2.5 text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition"
                 />
               </div>
+            </div>
+
+            {/* Cấp độ bảo quản & vận chuyển (Tự động áp dụng gói giao hàng phù hợp khi khách thanh toán) */}
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                Cấp độ bảo quản & vận chuyển <span className="text-red-500">*</span>
+              </label>
+              <select
+                name="logisticsTier"
+                value={formData.logisticsTier}
+                onChange={handleProductChange}
+                className="w-full px-4 py-2.5 text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition"
+              >
+                <option value="DRY_STABLE">
+                  Hàng khô / Bảo quản thường — Gạo, đồ sấy, hạt khô (Mở tất cả gói giao)
+                </option>
+                <option value="CHILLED">
+                  Bảo quản mát (2°C - 8°C) — Trái cây tươi, sữa chua, bơ... (Chuỗi lạnh / Hỏa tốc)
+                </option>
+                <option value="ULTRA_FRESH">
+                  Siêu tươi ngắn ngày — Thịt, cá, rau lá, sữa tươi... (Bắt buộc Giao Hỏa tốc)
+                </option>
+              </select>
+              <p className="text-xs text-gray-500 mt-1">
+                Hệ thống sẽ tự động chọn và khóa phương thức vận chuyển tương ứng ở trang thanh toán để bảo vệ độ tươi nông sản.
+              </p>
             </div>
 
             {/* Số lượng, Ngày thu hoạch, Hạn sử dụng */}
@@ -626,6 +654,9 @@ export default function CreateProductPage() {
                   <option value="lít">Lít</option>
                   <option value="túi">Túi</option>
                   <option value="khối">Khối</option>
+                  <option value="Gói(khay500g)">Gói(khay500g)</option>
+                  <option value="hộp(10 quả)">Hộp(10 quả)</option>
+                  <option value="cây (500g)">Cây (500g)</option>
                 </select>
               </div>
             </div>

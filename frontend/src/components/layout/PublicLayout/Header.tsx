@@ -152,14 +152,7 @@ export const Header = () => {
                   }
                   items={[
                     // Nếu là SELLER thì chèn thêm nút Kênh Người Bán
-                    ...(user?.role === "SELLER"
-                      ? [
-                          {
-                            label: "Kênh Người Bán",
-                            onClick: () => router.push("/seller"),
-                          },
-                        ]
-                      : []),
+                    
 
                     // Nếu là ADMIN thì tách biệt hoàn toàn: chỉ hiển thị Kênh Quản Trị và Đăng xuất
                     ...(user?.role === "ADMIN"
