@@ -122,13 +122,6 @@ export const ReviewSection = ({
                       ))}
                     </div>
                   )}
-
-                  <div className="flex items-center gap-2 mt-3">
-                    <button className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-[var(--color-primary)] transition-colors px-2 py-1 rounded bg-gray-50 hover:bg-[var(--color-primary-light)]">
-                      <ThumbsUp className="h-3.5 w-3.5" />
-                      Hữu ích ({review.likes})
-                    </button>
-                  </div>
                 </div>
               </div>
             </div>

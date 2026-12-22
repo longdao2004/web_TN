@@ -12,7 +12,6 @@ interface SortBarProps {
 export const SortBar = ({ totalItems, onOpenMobileFilter }: SortBarProps) => {
   const sortOptions = [
     { label: "Mặc định", value: "default" },
-    { label: "Mới nhất", value: "newest" },
     { label: "Bán chạy", value: "bestseller" },
     { label: "Giá tăng dần", value: "price_asc" },
     { label: "Giá giảm dần", value: "price_desc" },
