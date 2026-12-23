@@ -593,7 +593,7 @@ export class ShippingService {
     if (!token || !shopId || !orderCode) return false;
 
     try {
-      const res = await fetch(`${baseUrl}/v2/shipping-order/cancel`, {
+      const res = await fetch(`${baseUrl}/v2/switch-status/cancel`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -604,10 +604,14 @@ export class ShippingService {
         signal: AbortSignal.timeout(8000),
       });
       const json: any = await res.json();
-      if (json?.code === 200) {
+      const firstResult = Array.isArray(json?.data) ? json.data[0] : null;
+      if (json?.code === 200 && (!firstResult || firstResult.result !== false)) {
         this.logger.log(`Đã hủy vận đơn GHN Sandbox: ${orderCode}`);
         return true;
       }
+      this.logger.warn(
+        `GHN Sandbox từ chối hủy vận đơn ${orderCode}: ${firstResult?.message || json?.message || JSON.stringify(json)}`,
+      );
       return false;
     } catch (error: any) {
       this.logger.warn(`Lỗi hủy vận đơn GHN Sandbox: ${error?.message}`);

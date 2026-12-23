@@ -285,8 +285,9 @@ export class StoresService {
   }
 
   async findOne(id: string) {
-    const store = await this.prisma.store.findUnique({
-      where: { id, deletedAt: null },
+    // Chỉ cho phép xem trang công khai của gian hàng đang hoạt động và chủ shop đã được phê duyệt (SELLER)
+    const store = await this.prisma.store.findFirst({
+      where: { id, deletedAt: null, owner: { role: Role.SELLER } },
       include: {
         owner: {
           select: { fullName: true, email: true },
