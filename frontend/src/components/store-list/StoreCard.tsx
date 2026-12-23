@@ -14,16 +14,18 @@ export const StoreCard = ({ store }: StoreCardProps) => {
   return (
     <Link href={`/cua-hang/${store.slug}`} className="group block h-full">
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-xl hover:border-emerald-100 transition-all duration-500 overflow-hidden h-full flex flex-col group-hover:-translate-y-1">
-        {/* Banner */}
-        <div className="relative h-32 w-full bg-gray-100 overflow-hidden">
-          <Image
-            src={store.banner}
-            alt={`Banner ${store.name}`}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-            width={500}
-            height={500}
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent"></div>
+        {/* Banner: chỉ hiển thị ảnh bìa khi chủ gian hàng đã tự cập nhật */}
+        <div className="relative h-32 w-full bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-700 overflow-hidden">
+          {store.banner && (
+            <Image
+              src={store.banner}
+              alt={`Banner ${store.name}`}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+              width={500}
+              height={500}
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/15 to-transparent"></div>
           {/* Huy hiệu Cửa hàng uy tín góc trên bên phải Banner */}
           {store.isTrusted && (
             <div className="absolute top-3 right-3 z-10">
@@ -34,17 +36,22 @@ export const StoreCard = ({ store }: StoreCardProps) => {
 
         {/* Content */}
         <div className="px-5 pb-6 flex-1 flex flex-col relative pt-12">
-          {/* Logo (Overlapping Banner) */}
-          {/* Sửa CSS khung Avatar bỏ padding trắng để đồng bộ */}
+          {/* Logo (Overlapping Banner): hiển thị chữ cái đầu tên shop nếu chủ shop chưa tải logo */}
           <div className="absolute -top-10 left-5">
-            <div className="w-20 h-20 rounded-xl shadow-md border-4 border-white bg-white overflow-hidden">
-              <Image
-                src={store.logo}
-                alt={`Logo ${store.name}`}
-                className="w-full h-full object-cover"
-                width={500}
-                height={500}
-              />
+            <div className="w-20 h-20 rounded-xl shadow-md border-4 border-white bg-emerald-50 overflow-hidden flex items-center justify-center">
+              {store.logo ? (
+                <Image
+                  src={store.logo}
+                  alt={`Logo ${store.name}`}
+                  className="w-full h-full object-cover"
+                  width={500}
+                  height={500}
+                />
+              ) : (
+                <span className="text-2xl font-bold text-emerald-700 select-none">
+                  {(store.name?.trim().charAt(0) || "S").toUpperCase()}
+                </span>
+              )}
             </div>
           </div>
 

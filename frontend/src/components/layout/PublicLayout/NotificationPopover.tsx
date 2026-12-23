@@ -200,10 +200,6 @@ export const NotificationPopover = () => {
             description:
               "Bạn đã chính thức trở thành Đối tác bán hàng. Hãy vào Kênh Người Bán để đăng nông sản ngay.",
             duration: 8000,
-            action: {
-              label: "Vào Kênh Bán",
-              onClick: () => router.push("/seller"),
-            },
           }
         );
       }

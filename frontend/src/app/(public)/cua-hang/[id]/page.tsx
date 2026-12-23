@@ -40,7 +40,7 @@ export async function generateMetadata({
       openGraph: {
         title: `${store.name} | AgriMarket`,
         description: store.description,
-        images: [store.banner],
+        ...(store.banner ? { images: [store.banner] } : {}),
       },
     };
   } catch (e) {

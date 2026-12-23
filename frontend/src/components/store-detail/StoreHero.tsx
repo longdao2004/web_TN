@@ -27,30 +27,36 @@ export const StoreHero = ({ store }: StoreHeroProps) => {
 
   return (
     <div className="bg-white rounded-3xl overflow-hidden shadow-sm border border-gray-100 animate-in fade-in duration-700">
-      {/* Banner */}
-      {/* Gỡ bỏ overflow-hidden ở thẻ div chứa Banner để Avatar không bị cắt khi rớt xuống dưới */}
-      <div className="relative h-48 sm:h-64 md:h-80 w-full bg-gray-100">
-        <Image
-          src={store.banner}
-          alt={`Banner ${store.name}`}
-          className="w-full h-full object-cover"
-          width={500}
-          height={500}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
+      {/* Banner: chỉ hiển thị ảnh bìa khi chủ gian hàng đã tự cập nhật, không tự gán ảnh mẫu */}
+      <div className="relative h-48 sm:h-64 md:h-80 w-full bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800">
+        {store.banner && (
+          <Image
+            src={store.banner}
+            alt={`Banner ${store.name}`}
+            className="w-full h-full object-cover"
+            width={500}
+            height={500}
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent"></div>
 
         {/* Banner Content (Bottom Left) */}
         <div className="absolute bottom-0 left-0 w-full p-6 sm:p-8 flex items-end gap-6 z-10">
-          {/* Logo */}
-          {/* Đã sửa CSS bỏ padding trắng thừa gây lỗi hiển thị khung avatar */}
-          <div className="relative z-20 w-24 h-24 sm:w-32 sm:h-32 rounded-2xl shadow-xl shrink-0 translate-y-12 sm:translate-y-16 hidden md:block border-4 border-white bg-white overflow-hidden">
-            <Image
-              src={store.logo}
-              alt={store.name}
-              className="w-full h-full object-cover"
-              width={500}
-              height={500}
-            />
+          {/* Logo Desktop: hiển thị chữ cái đầu tên shop nếu chưa cập nhật ảnh đại diện */}
+          <div className="relative z-20 w-24 h-24 sm:w-32 sm:h-32 rounded-2xl shadow-xl shrink-0 translate-y-12 sm:translate-y-16 hidden md:flex items-center justify-center border-4 border-white bg-emerald-50 overflow-hidden">
+            {store.logo ? (
+              <Image
+                src={store.logo}
+                alt={store.name}
+                className="w-full h-full object-cover"
+                width={500}
+                height={500}
+              />
+            ) : (
+              <span className="text-4xl font-black text-emerald-700 select-none">
+                {(store.name?.trim().charAt(0) || "S").toUpperCase()}
+              </span>
+            )}
           </div>
 
           <div className="flex-1 text-white">
@@ -91,15 +97,21 @@ export const StoreHero = ({ store }: StoreHeroProps) => {
 
       {/* Mobile/Tablet Info Bar (Below Banner) */}
       <div className="pt-16 sm:pt-20 px-6 pb-6 md:pt-6 md:pl-44 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative">
-        {/* Mobile Logo */}
-        <div className="relative z-20 md:hidden absolute -top-12 left-6 w-24 h-24 rounded-2xl shadow-lg shrink-0 border-4 border-white bg-white overflow-hidden">
-          <Image
-            src={store.logo}
-            alt={store.name}
-            className="w-full h-full object-cover"
-            width={500}
-            height={500}
-          />
+        {/* Mobile Logo: hiển thị chữ cái đầu tên shop nếu chưa cập nhật ảnh đại diện */}
+        <div className="relative z-20 md:hidden absolute -top-12 left-6 w-24 h-24 rounded-2xl shadow-lg shrink-0 border-4 border-white bg-emerald-50 overflow-hidden flex items-center justify-center">
+          {store.logo ? (
+            <Image
+              src={store.logo}
+              alt={store.name}
+              className="w-full h-full object-cover"
+              width={500}
+              height={500}
+            />
+          ) : (
+            <span className="text-3xl font-black text-emerald-700 select-none">
+              {(store.name?.trim().charAt(0) || "S").toUpperCase()}
+            </span>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-8 text-sm text-gray-600 flex-1">

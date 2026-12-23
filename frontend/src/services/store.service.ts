@@ -32,8 +32,9 @@ export const storeService = {
       id: item.id,
       slug: item.id,
       name: item.name,
-      logo: item.logoUrl || '/images/products/cachuabi.avif',
-      banner: item.coverUrl || '/images/banners/chorau.avif',
+      // Không tự cấp ảnh đại diện / ảnh bìa mặc định để gian hàng mới tự cập nhật
+      logo: item.logoUrl || '',
+      banner: item.coverUrl || '',
       address: item.address || 'Chưa cập nhật',
       phone: item.phone,
       email: item.email,
@@ -58,8 +59,9 @@ export const storeService = {
       id: item.id,
       slug: item.id,
       name: item.name,
-      logo: item.logoUrl || '/images/products/cachuabi.avif',
-      banner: item.coverUrl || '/images/banners/chorau.avif',
+      // Không tự cấp ảnh đại diện / ảnh bìa mặc định để gian hàng mới tự cập nhật
+      logo: item.logoUrl || '',
+      banner: item.coverUrl || '',
       address: item.address || 'Chưa cập nhật',
       phone: item.phone,
       email: item.email,

@@ -403,11 +403,17 @@ export default function AdminOrdersPage() {
                       {/* Cột 3: Gian hàng bán */}
                       <td className="p-4">
                         <div className="flex items-center gap-2">
-                          <img
-                            src={order.store?.logoUrl || "/images/products/cachuabi.avif"}
-                            alt="Store"
-                            className="w-7 h-7 rounded-lg object-cover border border-gray-100"
-                          />
+                          {order.store?.logoUrl ? (
+                            <img
+                              src={order.store.logoUrl}
+                              alt={order.store?.name || "Store"}
+                              className="w-7 h-7 rounded-lg object-cover border border-gray-100 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center justify-center font-bold text-xs shrink-0">
+                              {(order.store?.name?.trim().charAt(0) || "S").toUpperCase()}
+                            </div>
+                          )}
                           <span className="font-medium text-gray-800">
                             {order.store?.name || "Cửa hàng Nông sản"}
                           </span>

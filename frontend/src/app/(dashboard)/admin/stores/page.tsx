@@ -330,11 +330,17 @@ export default function AdminStoresPage() {
                       {/* Cột 1: Tên & Logo Shop */}
                       <td className="p-4">
                         <div className="flex items-center gap-3">
-                          <img
-                            src={store.logoUrl || "/images/products/cachuabi.avif"}
-                            alt={store.name}
-                            className="w-10 h-10 rounded-xl object-cover border border-gray-100 bg-gray-50"
-                          />
+                          {store.logoUrl ? (
+                            <img
+                              src={store.logoUrl}
+                              alt={store.name}
+                              className="w-10 h-10 rounded-xl object-cover border border-gray-100 bg-gray-50 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center justify-center font-bold text-sm shrink-0">
+                              {(store.name?.trim().charAt(0) || "S").toUpperCase()}
+                            </div>
+                          )}
                           <div>
                             <p className="font-bold text-gray-900">{store.name}</p>
                           </div>
@@ -438,15 +444,17 @@ export default function AdminStoresPage() {
                             <Eye className="w-4 h-4" />
                           </button>
 
-                          {/* Mở link public shop */}
-                          <Link
-                            href={`/cua-hang/${store.id}`}
-                            target="_blank"
-                            className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                            title="Mở gian hàng trên web"
-                          >
-                            <ExternalLink className="w-4 h-4" />
-                          </Link>
+                          {/* Chỉ cho mở trang gian hàng công khai khi gian hàng đã được phê duyệt (Hoạt động) */}
+                          {!isPending && (
+                            <Link
+                              href={`/cua-hang/${store.id}`}
+                              target="_blank"
+                              className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                              title="Mở gian hàng trên web"
+                            >
+                              <ExternalLink className="w-4 h-4" />
+                            </Link>
+                          )}
 
                           {/* Khóa / Từ chối shop */}
                           <button
@@ -490,13 +498,19 @@ export default function AdminStoresPage() {
 
             {/* Nội dung chi tiết */}
             <div className="p-6 pt-0 relative space-y-4">
-              {/* Logo nổi */}
+              {/* Logo nổi: hiển thị chữ cái đầu tên shop nếu chủ shop chưa tải logo */}
               <div className="-mt-10 flex items-end justify-between mb-2">
-                <img
-                  src={selectedStore.logoUrl || "/images/products/cachuabi.avif"}
-                  alt={selectedStore.name}
-                  className="w-20 h-20 rounded-2xl object-cover border-4 border-white shadow-md bg-white"
-                />
+                {selectedStore.logoUrl ? (
+                  <img
+                    src={selectedStore.logoUrl}
+                    alt={selectedStore.name}
+                    className="w-20 h-20 rounded-2xl object-cover border-4 border-white shadow-md bg-white"
+                  />
+                ) : (
+                  <div className="w-20 h-20 rounded-2xl border-4 border-white shadow-md bg-emerald-50 text-emerald-700 flex items-center justify-center font-black text-2xl select-none">
+                    {(selectedStore.name?.trim().charAt(0) || "S").toUpperCase()}
+                  </div>
+                )}
                 {selectedStore.owner?.role === "SELLER" ? (
                   <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
                     <ShieldCheck className="w-3.5 h-3.5" /> Đối tác xác minh
@@ -558,13 +572,19 @@ export default function AdminStoresPage() {
             </div>
 
             <div className="p-4 border-t border-gray-100 flex justify-between items-center bg-gray-50">
-              <Link
-                href={`/cua-hang/${selectedStore.id}`}
-                target="_blank"
-                className="text-xs font-semibold text-emerald-600 hover:underline flex items-center gap-1"
-              >
-                Mở trang gian hàng <ExternalLink className="w-3.5 h-3.5" />
-              </Link>
+              {selectedStore.owner?.role === "SELLER" ? (
+                <Link
+                  href={`/cua-hang/${selectedStore.id}`}
+                  target="_blank"
+                  className="text-xs font-semibold text-emerald-600 hover:underline flex items-center gap-1"
+                >
+                  Mở trang gian hàng <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
+              ) : (
+                <span className="text-xs text-amber-600 font-medium">
+                  Gian hàng sẽ hiển thị trên web sau khi được phê duyệt
+                </span>
+              )}
               <button
                 onClick={() => setSelectedStore(null)}
                 className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-200 rounded-xl transition"
